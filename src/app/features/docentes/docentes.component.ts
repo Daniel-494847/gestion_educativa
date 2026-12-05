@@ -1,12 +1,6 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+﻿import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { DatosService } from '../../core/services/datos.service';
@@ -28,25 +22,14 @@ export class DocentesComponent {
   readonly cursos = signal<Curso[]>([]);
   readonly seleccionados = signal<string[]>([]);
   readonly cargando = signal(false);
-  readonly mostrarClave = signal(false);
   readonly error = signal('');
   readonly aviso = signal('');
-  readonly creado = signal<{ uid: string; nombre: string; correo: string } | null>(null);
-  readonly copiado = signal(false);
-  readonly formulario = this.formBuilder.nonNullable.group(
-    {
-      nombre: ['', [Validators.required, Validators.maxLength(120)]],
-      correo: ['', [Validators.required, Validators.email, Validators.maxLength(160)]],
-      clave: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
-      confirmar: ['', [Validators.required]],
-    },
-    {
-      validators: (grupo: AbstractControl): ValidationErrors | null =>
-        grupo.get('clave')?.value === grupo.get('confirmar')?.value
-          ? null
-          : { noCoincide: true },
-    },
-  );
+  readonly guardado = signal<{ uid: string; nombre: string; correo: string } | null>(null);
+  readonly formulario = this.formBuilder.nonNullable.group({
+    uid: ['', [Validators.required, Validators.maxLength(128)]],
+    nombre: ['', [Validators.required, Validators.maxLength(120)]],
+    correo: ['', [Validators.required, Validators.email, Validators.maxLength(160)]],
+  });
 
   constructor() {
     this.datos
@@ -95,11 +78,7 @@ export class DocentesComponent {
     this.error.set('');
   }
 
-  alternarClave(): void {
-    this.mostrarClave.update((visible) => !visible);
-  }
-
-  async crear(): Promise<void> {
+  async guardar(): Promise<void> {
     if (this.formulario.invalid || this.cargando()) return;
     const colegios = this.seleccionados();
     if (!colegios.length) {
@@ -109,39 +88,27 @@ export class DocentesComponent {
     this.cargando.set(true);
     this.error.set('');
     this.aviso.set('');
-    this.creado.set(null);
-    this.copiado.set(false);
-    const { nombre, correo, clave } = this.formulario.getRawValue();
-    const datos = {
-      nombre: nombre.trim(),
-      correo: correo.trim().toLocaleLowerCase('es'),
-      clave,
+    this.guardado.set(null);
+    const valor = this.formulario.getRawValue();
+    const uid = valor.uid.trim();
+    const perfil = {
+      nombre: valor.nombre.trim(),
+      correo: valor.correo.trim().toLocaleLowerCase('es'),
+      rol: 'maestro' as const,
       colegios,
     };
     try {
-      const uid = await this.datos.crearDocente(datos);
-      this.creado.set({ uid, nombre: datos.nombre, correo: datos.correo });
+      await this.datos.guardarPerfilDocente(uid, perfil);
+      this.guardado.set({ uid, nombre: perfil.nombre, correo: perfil.correo });
       this.aviso.set(
-        'El docente se creó correctamente. Comparte el correo y la contraseña asignados.',
+        'El perfil del docente se guardó correctamente. La cuenta Auth debe existir y tener el claim rol="maestro".',
       );
-      this.formulario.reset({ nombre: '', correo: '', clave: '', confirmar: '' });
+      this.formulario.reset({ uid: '', nombre: '', correo: '' });
       this.seleccionados.set([]);
-    } catch (error) {
-      this.error.set(this.mensajeError(error));
+    } catch {
+      this.error.set('No se pudo guardar el perfil del docente. Verifica el UID, la conexión y los permisos.');
     } finally {
       this.cargando.set(false);
-    }
-  }
-
-  async copiarUid(): Promise<void> {
-    const creado = this.creado();
-    if (!creado) return;
-    try {
-      await navigator.clipboard.writeText(creado.uid);
-      this.copiado.set(true);
-      window.setTimeout(() => this.copiado.set(false), 2000);
-    } catch {
-      this.error.set('No se pudo copiar el UID. Cópialo manualmente desde el texto.');
     }
   }
 
@@ -155,27 +122,5 @@ export class DocentesComponent {
 
   etiquetaCurso(curso: Curso): string {
     return `${curso.grado} ${curso.paralelo} · ${curso.gestion}`;
-  }
-
-  private mensajeError(error: unknown): string {
-    const codigo = (error as { code?: string }).code ?? '';
-    switch (codigo) {
-      case 'functions/already-exists':
-        return 'Ya existe una cuenta con ese correo. Usa otro correo o restablece la contraseña existente.';
-      case 'functions/invalid-argument':
-        return 'Revisa el nombre, el correo, la contraseña y los colegios seleccionados.';
-      case 'functions/permission-denied':
-        return 'Tu cuenta no tiene permisos de administrador para crear docentes.';
-      case 'functions/unauthenticated':
-        return 'La sesión expiró. Vuelve a ingresar y prueba otra vez.';
-      case 'functions/failed-precondition':
-        return 'La verificación de seguridad falló. Recarga la página e inténtalo de nuevo.';
-      case 'functions/resource-exhausted':
-        return 'Se hicieron demasiados intentos. Espera unos minutos.';
-      case 'functions/internal':
-        return 'No se pudo completar el registro. Inténtalo de nuevo.';
-      default:
-        return 'No se pudo crear el docente. Revisa la conexión y los permisos.';
-    }
   }
 }

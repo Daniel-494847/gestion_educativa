@@ -15,7 +15,6 @@ import {
   DocumentData,
   writeBatch,
 } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
 import { Observable } from 'rxjs';
 import {
   Colegio,
@@ -246,34 +245,61 @@ export class DatosService {
     await lote.commit();
   }
 
-  async guardarEvaluacion(datos: Record<string, unknown>): Promise<void> {
-    const guardar = httpsCallable<Record<string, unknown>, void>(
-      this.firebase.functions,
-      'guardarEvaluacion',
+  async guardarEvaluacion(datos: {
+    colegioId: string;
+    cursoId: string;
+    area: string;
+    trimestre: string;
+    notas: Record<string, unknown>;
+  }): Promise<void> {
+    const id = `${this.slug(datos.area)}_${datos.trimestre}`;
+    await setDoc(
+      doc(this.firebase.db, 'colegios', datos.colegioId, 'cursos', datos.cursoId, 'evaluaciones', id),
+      {
+        area: datos.area,
+        trimestre: datos.trimestre,
+        notas: datos.notas,
+        actualizadoEn: serverTimestamp(),
+      },
+      { merge: true },
     );
-    await guardar(datos);
   }
 
-  async crearDocente(datos: {
-    nombre: string;
-    correo: string;
-    clave: string;
-    colegios: string[];
-  }): Promise<string> {
-    const crear = httpsCallable<
-      { nombre: string; correo: string; clave: string; colegios: string[] },
-      { uid: string }
-    >(this.firebase.functions, 'crearDocente');
-    const resultado = await crear(datos);
-    return resultado.data.uid;
+  async guardarPerfilDocente(
+    uid: string,
+    perfil: { nombre: string; correo: string; rol: 'maestro'; colegios: string[] },
+  ): Promise<void> {
+    await setDoc(doc(this.firebase.db, 'usuarios', uid), perfil, { merge: true });
   }
 
-  async guardarAsistencia(datos: Record<string, unknown>): Promise<void> {
-    const guardar = httpsCallable<Record<string, unknown>, void>(
-      this.firebase.functions,
-      'guardarAsistencia',
+  async guardarAsistencia(datos: {
+    colegioId: string;
+    cursoId: string;
+    trimestre: string;
+    mes: string;
+    dias: string[];
+    registros: Record<string, unknown>;
+  }): Promise<void> {
+    const id = `${datos.trimestre}_${datos.mes}`;
+    await setDoc(
+      doc(this.firebase.db, 'colegios', datos.colegioId, 'cursos', datos.cursoId, 'asistencia', id),
+      {
+        trimestre: datos.trimestre,
+        dias: datos.dias,
+        registros: datos.registros,
+        actualizadoEn: serverTimestamp(),
+      },
+      { merge: true },
     );
-    await guardar(datos);
+  }
+
+  private slug(valor: string): string {
+    return valor
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('es')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
   }
 
   observarDocumento<T extends DocumentData>(path: string[]): Observable<T | null> {

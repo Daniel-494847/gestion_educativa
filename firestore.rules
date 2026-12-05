@@ -197,9 +197,14 @@ service cloud.firestore {
 
         match /evaluaciones/{evaluacionId} {
           allow read: if puedeAccederCurso(colegioId, cursoId);
-          allow write: if rolAdministrador()
+          allow create, update: if (rolAdministrador()
+              || (rolMaestro() && puedeAccederCurso(colegioId, cursoId)))
             && trimestreDeEvaluacion(evaluacionId) in ['t1', 't2', 't3']
-            && request.resource.data.trimestre == trimestreDeEvaluacion(evaluacionId);
+            && trimestreAbierto(colegioId, cursoId, trimestreDeEvaluacion(evaluacionId))
+            && request.resource.data.trimestre == trimestreDeEvaluacion(evaluacionId)
+            && request.resource.data.area is string
+            && request.resource.data.notas is map;
+          allow delete: if rolAdministrador();
 
           match /auditoria/{auditId} {
             allow read: if puedeAccederCurso(colegioId, cursoId);

@@ -40,7 +40,7 @@ Las rutas de cada módulo se cargan de forma diferida. `CalculosService` no acce
 
 La configuración web de Firebase se encuentra en `src/environments/environment.ts`. Es una configuración pública del cliente; las reglas de Firestore, las custom claims y App Check son los controles de acceso.
 
-Completa `appCheckSiteKey` en ese archivo con la clave de sitio de reCAPTCHA v3 registrada en Firebase App Check. Las callable functions rechazan solicitudes sin un token válido de App Check. Habilita también la aplicación web y aplica la obligatoriedad de App Check para Firestore y Cloud Functions en Firebase Console antes del despliegue.
+`appCheckSiteKey` es opcional. Si configuras App Check (reCAPTCHA v3), el cliente lo inicializará automáticamente. La app funciona sin Blaze/Cloud Functions: evaluación y asistencia se guardan en Firestore y se validan con `firestore.rules`.
 
 ## Preparar usuarios y datos
 
@@ -51,24 +51,34 @@ Completa `appCheckSiteKey` en ese archivo con la clave de sitio de reCAPTCHA v3 
 5. En Configuración, al crear un curso, selecciona el colegio y el **docente asignado**. Un docente puede tener varios cursos o grados.
 6. Agrega estudiantes. Los documentos RUDE y C.I. se guardan como texto.
 
-Las cuentas docentes se crean mediante la Cloud Function `crearDocente`; el SDK del cliente de Firebase no permite crear usuarios sin cerrar la sesión del administrador. Si falla la creación del perfil, la función elimina el usuario de Authentication para no dejar cuentas incompletas.
+El SDK del cliente de Firebase no permite crear usuarios Auth sin cerrar la sesión del administrador, por eso la creación de la cuenta se hace por script local o en Firebase Console. La app guarda el perfil y los colegios permitidos.
 
 El docente verá sus datos y únicamente los cursos asignados en **Mi perfil**. La selección de curso del panel se alimenta de esa lista y Firestore valida la asignación (`maestroUid`) en cada lectura y escritura.
 
 ## Docentes
 
-La ruta `/docentes` está protegida con `adminGuard` y solo aparece en la navegación del administrador. Desde allí se puede:
+La ruta `/docentes` está protegida con `adminGuard` y solo aparece en la navegación del administrador. Sirve para **registrar el perfil** de un docente (UID de Authentication, nombre, correo y colegios permitidos) y para consultar sus cursos asignados.
 
-- Crear una cuenta con nombre, correo de acceso, contraseña y confirmación.
-- Elegir uno o varios colegios permitidos para el docente.
-- Consultar los docentes registrados, sus colegios y sus cursos asignados.
-- Copiar el UID generado automáticamente por Firebase.
+### Opción A: script local (recomendada)
 
-La contraseña se envía a la función y se usa únicamente al crear la cuenta en Firebase Authentication; no se almacena en Firestore. Compártela con el docente por un medio seguro.
+Con una clave de servicio de Firebase Admin SDK:
 
-Para asignar cursos, abre **Configuración → Crear curso**, elige el colegio y selecciona el docente en la lista. Solo aparecen los docentes que tienen acceso a ese colegio.
+```bash
+$env:GOOGLE_APPLICATION_CREDENTIALS="C:\ruta\service-account.json"
+node scripts/crear-docente.mjs --nombre "Ana Pérez" --correo ana@colegio.edu.bo --clave "Secreta123" --colegios idColegio1,idColegio2
+```
 
-Ejemplo orientativo para un entorno que ya inicializó Firebase Admin SDK:
+El script crea el usuario en Authentication, asigna `rol: "maestro"` y guarda el perfil en Firestore.
+
+### Opción B: manual
+
+1. Crea el usuario en Firebase Console > Authentication.
+2. Asigna la custom claim `rol: "maestro"` con Admin SDK.
+3. En `/docentes`, pega el UID, completa los datos y guarda el perfil.
+
+Para asignar cursos, abre **Configuración → Crear curso**, elige el colegio y selecciona el docente.
+
+Ejemplo orientativo para asignar claims con Admin SDK:
 
 ```ts
 await getAuth().setCustomUserClaims(uid, { rol: 'administrador' });
@@ -120,8 +130,8 @@ La aplicación inicia en `http://localhost:4200`. Sin sesión autenticada no se 
 
 - `authGuard` valida sesión y custom claim; `adminGuard` protege Configuración y Docentes.
 - `firestore.rules` deniega por defecto, limita colegios/cursos por rol y evita que maestros escriban directamente evaluaciones.
-- `crearDocente` exige custom claim de administrador, valida los datos, verifica que los colegios existan y elimina el usuario de Authentication si falla la creación del perfil.
-- Las callable functions validan todas las notas y marcas de asistencia, comprueban asignación y trimestre abierto, y guardan el valor anterior en una auditoría dentro de una transacción.
+- La creación de cuentas docentes puede hacerse con el script local `scripts/crear-docente.mjs` (Firebase Admin SDK) o manualmente en Firebase Console + registro de perfil en `/docentes`.
+- La evaluación y asistencia se guardan en Firestore y son validadas por `firestore.rules` (asignación del docente, trimestre abierto y estructura esperada).
 - La configuración, los roles y el estado de los trimestres se escriben solo por administradores.
 - Las llamadas de atención solo son visibles para el administrador y el docente del curso; su creación se valida en `firestore.rules`.
 - El escudo acepta PNG/JPG/WEBP, se reduce a 300 × 300 y no supera 150 KB.
@@ -129,11 +139,11 @@ La aplicación inicia en `http://localhost:4200`. Sin sesión autenticada no se 
 - Antes de desplegar, revisa dependencias con `npm audit` y habilita App Check para las APIs correspondientes.
 
 ```bash
-npm --prefix functions run build
-firebase deploy --only firestore:rules,functions,hosting
+npm run build
+firebase deploy --only firestore:rules,hosting
 ```
 
-Las Cloud Functions requieren el plan Blaze de Firebase. Firebase CLI necesita una cuenta con permisos sobre el proyecto. El archivo `.firebaserc` selecciona el proyecto, pero no contiene credenciales de despliegue.
+Firebase CLI necesita una cuenta con permisos sobre el proyecto. El archivo `.firebaserc` selecciona el proyecto, pero no contiene credenciales de despliegue. (Si en el futuro usas Cloud Functions, requieren plan Blaze).
 
 Si modificas solo las reglas o la aplicación web, puedes desplegar únicamente esas partes:
 
