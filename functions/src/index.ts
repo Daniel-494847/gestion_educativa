@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, Transaction } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 
@@ -452,3 +453,96 @@ export const guardarAsistencia = onCall<AsistenciaData>(
     );
   });
 });
+
+interface CrearDocenteData {
+  nombre: string;
+  correo: string;
+  clave: string;
+  colegios: string[];
+}
+
+function validarColegiosDocente(valor: unknown): string[] {
+  if (!Array.isArray(valor) || valor.length === 0 || valor.length > 20) {
+    throw new HttpsError('invalid-argument', 'Selecciona entre 1 y 20 colegios.');
+  }
+  const ids = valor.filter((id): id is string => typeof id === 'string' && textoId(id));
+  if (ids.length !== valor.length) {
+    throw new HttpsError('invalid-argument', 'La lista de colegios no es válida.');
+  }
+  return [...new Set(ids)];
+}
+
+export const crearDocente = onCall<CrearDocenteData>(
+  { enforceAppCheck: true },
+  async (solicitud) => {
+    const auth = solicitud.auth;
+    if (!auth || auth.token['rol'] !== 'administrador') {
+      throw new HttpsError('permission-denied', 'Solo un administrador puede crear docentes.');
+    }
+
+    const datos = solicitud.data as Partial<CrearDocenteData> | null;
+    const nombre = typeof datos?.nombre === 'string' ? datos.nombre.trim() : '';
+    const correo = typeof datos?.correo === 'string' ? datos.correo.trim().toLowerCase() : '';
+    const clave = typeof datos?.clave === 'string' ? datos.clave : '';
+
+    if (!nombre || nombre.length > 120) {
+      throw new HttpsError('invalid-argument', 'El nombre del docente no es válido.');
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) || correo.length > 160) {
+      throw new HttpsError('invalid-argument', 'El correo del docente no es válido.');
+    }
+    if (clave.length < 8 || clave.length > 128) {
+      throw new HttpsError('invalid-argument', 'La contraseña debe tener entre 8 y 128 caracteres.');
+    }
+
+    const colegios = validarColegiosDocente(datos?.colegios);
+    const colegiosSnapshots = await Promise.all(
+      colegios.map((colegioId) => db.doc(`colegios/${colegioId}`).get()),
+    );
+    if (colegiosSnapshots.some((snapshot) => !snapshot.exists)) {
+      throw new HttpsError('invalid-argument', 'Uno de los colegios seleccionados no existe.');
+    }
+
+    const authAdmin = getAuth();
+    let uid: string | null = null;
+    try {
+      const usuario = await authAdmin.createUser({
+        email: correo,
+        password: clave,
+        displayName: nombre,
+        emailVerified: false,
+      });
+      uid = usuario.uid;
+      await authAdmin.setCustomUserClaims(uid, { rol: 'maestro' });
+      await db.doc(`usuarios/${uid}`).set({
+        nombre,
+        correo,
+        rol: 'maestro',
+        colegios,
+      });
+      return { uid };
+    } catch (error) {
+      if (uid) {
+        try {
+          await authAdmin.deleteUser(uid);
+        } catch (limpieza) {
+          console.error('No se pudo revertir el usuario creado', uid, limpieza);
+        }
+      }
+      if (error instanceof HttpsError) throw error;
+      const codigo = (error as { code?: string }).code ?? '';
+      switch (codigo) {
+        case 'auth/email-already-exists':
+          throw new HttpsError('already-exists', 'Ya existe una cuenta con ese correo.');
+        case 'auth/invalid-email':
+          throw new HttpsError('invalid-argument', 'El correo del docente no es válido.');
+        case 'auth/invalid-password':
+        case 'auth/weak-password':
+          throw new HttpsError('invalid-argument', 'La contraseña no cumple los requisitos.');
+        default:
+          console.error('Error al crear docente', error);
+          throw new HttpsError('internal', 'No se pudo crear la cuenta del docente.');
+      }
+    }
+  },
+);

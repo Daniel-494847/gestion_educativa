@@ -1,4 +1,5 @@
 export type RolUsuario = 'administrador' | 'maestro';
+export type NivelEducativo = 'Primaria' | 'Secundaria';
 export type EstadoEstudiante =
   | 'EFECTIVO'
   | 'NO INCORPORADO'
@@ -12,6 +13,10 @@ export interface UsuarioPerfil {
   correo: string;
   rol: RolUsuario;
   colegios: string[];
+}
+
+export interface UsuarioDocente extends UsuarioPerfil {
+  uid: string;
 }
 
 export interface Estudiante {
@@ -92,6 +97,19 @@ export interface ResumenAsistencia {
   porcentaje: number | null;
 }
 
+export type GravedadLlamada = 'Leve' | 'Grave' | 'Muy grave';
+
+export interface LlamadaAtencion {
+  id: string;
+  estudianteId: string;
+  fecha: string;
+  motivo: string;
+  descripcion: string;
+  gravedad: GravedadLlamada;
+  registradoPor: string;
+  creadoEn?: unknown;
+}
+
 export interface Colegio extends Record<string, unknown> {
   id: string;
   nombre: string;
@@ -99,6 +117,8 @@ export interface Colegio extends Record<string, unknown> {
   departamento: string;
   distrito: string;
   turno: string;
+  dependencia: string;
+  nivel: NivelEducativo;
   director: string;
   escudoBase64?: string;
 }

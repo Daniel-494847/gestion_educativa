@@ -8,6 +8,7 @@ import {
   getDoc,
   onSnapshot,
   query,
+  serverTimestamp,
   setDoc,
   updateDoc,
   where,
@@ -16,7 +17,14 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { Observable } from 'rxjs';
-import { Colegio, Curso, Estudiante, RolUsuario } from '../../models/academico.model';
+import {
+  Colegio,
+  Curso,
+  Estudiante,
+  LlamadaAtencion,
+  RolUsuario,
+  UsuarioDocente,
+} from '../../models/academico.model';
 import { FirebaseService } from './firebase.service';
 
 @Injectable({ providedIn: 'root' })
@@ -29,8 +37,8 @@ export class DatosService {
       rol === 'administrador'
         ? query(cursos)
         : query(cursos, where('maestroUid', '==', uid), where('archivado', '==', false));
-    return new Observable((observer) =>
-      onSnapshot(
+    return new Observable((observer) => {
+      const cancelar = onSnapshot(
         consulta,
         (snapshot) =>
           observer.next(
@@ -41,13 +49,14 @@ export class DatosService {
             })),
           ),
         (error) => observer.error(error),
-      ),
-    );
+      );
+      return () => cancelar();
+    });
   }
 
   observarColegios(): Observable<Colegio[]> {
-    return new Observable((observer) =>
-      onSnapshot(
+    return new Observable((observer) => {
+      const cancelar = onSnapshot(
         collection(this.firebase.db, 'colegios'),
         (snapshot) =>
           observer.next(
@@ -56,8 +65,75 @@ export class DatosService {
             ),
           ),
         (error) => observer.error(error),
-      ),
+      );
+      return () => cancelar();
+    });
+  }
+
+  observarUsuarios(): Observable<UsuarioDocente[]> {
+    return new Observable((observer) => {
+      const cancelar = onSnapshot(
+        collection(this.firebase.db, 'usuarios'),
+        (snapshot) =>
+          observer.next(
+            snapshot.docs.map(
+              (registro) =>
+                ({
+                  uid: registro.id,
+                  ...registro.data(),
+                }) as UsuarioDocente,
+            ),
+          ),
+        (error) => observer.error(error),
+      );
+      return () => cancelar();
+    });
+  }
+
+  observarLlamadasAtencion(
+    colegioId: string,
+    cursoId: string,
+  ): Observable<LlamadaAtencion[]> {
+    const llamadas = collection(
+      this.firebase.db,
+      'colegios',
+      colegioId,
+      'cursos',
+      cursoId,
+      'llamadasAtencion',
     );
+    return new Observable((observer) => {
+      const cancelar = onSnapshot(
+        llamadas,
+        (snapshot) =>
+          observer.next(
+            snapshot.docs
+              .map(
+                (registro) =>
+                  ({ id: registro.id, ...registro.data() }) as LlamadaAtencion,
+              )
+              .sort((a, b) => b.fecha.localeCompare(a.fecha)),
+          ),
+        (error) => observer.error(error),
+      );
+      return () => cancelar();
+    });
+  }
+
+  async agregarLlamadaAtencion(
+    colegioId: string,
+    cursoId: string,
+    llamada: Omit<LlamadaAtencion, 'id' | 'creadoEn'>,
+  ): Promise<void> {
+    const llamadas = collection(
+      this.firebase.db,
+      'colegios',
+      colegioId,
+      'cursos',
+      cursoId,
+      'llamadasAtencion',
+    );
+    await addDoc(llamadas, { ...llamada, creadoEn: serverTimestamp() });
   }
 
   async crearColegio(colegio: Omit<Colegio, 'id'>): Promise<string> {
@@ -83,8 +159,8 @@ export class DatosService {
       cursoId,
       'estudiantes',
     );
-    return new Observable((observer) =>
-      onSnapshot(
+    return new Observable((observer) => {
+      const cancelar = onSnapshot(
         estudiantes,
         (snapshot) =>
           observer.next(
@@ -93,8 +169,9 @@ export class DatosService {
               .sort((a, b) => a.nro - b.nro),
           ),
         (error) => observer.error(error),
-      ),
-    );
+      );
+      return () => cancelar();
+    });
   }
 
   agregarEstudiante(
@@ -177,6 +254,20 @@ export class DatosService {
     await guardar(datos);
   }
 
+  async crearDocente(datos: {
+    nombre: string;
+    correo: string;
+    clave: string;
+    colegios: string[];
+  }): Promise<string> {
+    const crear = httpsCallable<
+      { nombre: string; correo: string; clave: string; colegios: string[] },
+      { uid: string }
+    >(this.firebase.functions, 'crearDocente');
+    const resultado = await crear(datos);
+    return resultado.data.uid;
+  }
+
   async guardarAsistencia(datos: Record<string, unknown>): Promise<void> {
     const guardar = httpsCallable<Record<string, unknown>, void>(
       this.firebase.functions,
@@ -187,13 +278,14 @@ export class DatosService {
 
   observarDocumento<T extends DocumentData>(path: string[]): Observable<T | null> {
     const referencia = doc(this.firebase.db, path.join('/'));
-    return new Observable((observer) =>
-      onSnapshot(
+    return new Observable((observer) => {
+      const cancelar = onSnapshot(
         referencia,
         (snapshot) => observer.next(snapshot.exists() ? (snapshot.data() as T) : null),
         (error) => observer.error(error),
-      ),
-    );
+      );
+      return () => cancelar();
+    });
   }
 
   async obtenerDocumento<T extends DocumentData>(path: string[]): Promise<T | null> {

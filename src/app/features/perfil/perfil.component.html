@@ -1,0 +1,223 @@
+<section class="container-fluid p-0">
+  <div
+    class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4"
+  >
+    <div>
+      <p class="small text-uppercase text-success fw-semibold mb-1">CUENTA Y ASIGNACIONES</p>
+      <h1 class="h3 fw-bold mb-1">Mi perfil</h1>
+      <p class="text-body-secondary mb-0">Tus datos y los cursos o grados que tienes asignados.</p>
+    </div>
+    @if (rol() === 'administrador') {
+      <a class="btn btn-outline-primary" routerLink="/configuracion">
+        <i class="bi bi-sliders me-2"></i>Administrar cursos
+      </a>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-warning" role="alert">{{ error() }}</div>
+  }
+
+  @if (!perfil() && !perfilCargando()) {
+    <div class="alert alert-warning" role="alert">
+      <strong>Perfil incompleto.</strong> El administrador debe crear el documento
+      <code>usuarios/{{ uid() }}</code> con tu nombre y los colegios permitidos para habilitar todos
+      los accesos.
+    </div>
+  }
+
+  @if (perfil(); as datos) {
+    @if (!datos.colegios.length) {
+      <div class="alert alert-warning" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>Tu perfil no tiene colegios asignados.
+        Pide al administrador que agregue al menos uno para acceder a los registros.
+      </div>
+    }
+  }
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-xl-5">
+      <section class="card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-3">
+            <span
+              class="d-inline-flex align-items-center justify-content-center rounded-circle bg-success-subtle text-success fw-bold fs-3"
+              style="width: 4rem; height: 4rem"
+              aria-hidden="true"
+              >{{ inicial() }}</span
+            >
+            <div class="min-w-0">
+              <h2 class="h5 fw-bold mb-1 text-truncate">{{ nombre() }}</h2>
+              <span class="badge rounded-pill text-bg-success">{{ nombreRol() }}</span>
+            </div>
+          </div>
+          <div class="list-group list-group-flush mt-4">
+            <div class="list-group-item d-flex justify-content-between gap-3 px-0">
+              <span class="text-body-secondary"><i class="bi bi-envelope me-2"></i>Correo</span>
+              <span class="fw-semibold text-end text-break">{{
+                perfil()?.correo || correo()
+              }}</span>
+            </div>
+            <div class="list-group-item d-flex justify-content-between gap-3 px-0">
+              <span class="text-body-secondary"
+                ><i class="bi bi-mortarboard me-2"></i>Cursos asignados</span
+              >
+              <span class="fw-semibold">{{ cursos().length }}</span>
+            </div>
+            <div class="list-group-item px-0">
+              <span class="d-block text-body-secondary mb-2"
+                ><i class="bi bi-building me-2"></i>Colegios permitidos</span
+              >
+              @if (perfil()?.colegios?.length) {
+                <div class="d-flex flex-wrap gap-2">
+                  @for (colegioId of perfil()?.colegios ?? []; track colegioId) {
+                    <span class="badge rounded-pill text-bg-light border text-dark">
+                      {{ colegioNombre(colegioId) }}
+                    </span>
+                  }
+                </div>
+              } @else {
+                <span class="small text-body-secondary">Sin colegios asignados.</span>
+              }
+            </div>
+            <div class="list-group-item d-flex justify-content-between gap-3 px-0">
+              <span class="text-body-secondary"><i class="bi bi-fingerprint me-2"></i>UID</span>
+              <code class="small text-end text-break">{{ uid() }}</code>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12 col-xl-7">
+      <section class="card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-1">
+                {{ rol() === 'administrador' ? 'Cursos del sistema' : 'Cursos asignados' }}
+              </h2>
+              @if (rol() === 'administrador') {
+                <p class="small text-body-secondary mb-0">
+                  Como administrador puedes consultar todos los cursos del sistema.
+                </p>
+              } @else {
+                <p class="small text-body-secondary mb-0">
+                  Solo puedes acceder a los cursos y grados asignados a tu cuenta.
+                </p>
+              }
+            </div>
+            <span class="badge rounded-pill text-bg-success">{{ cursos().length }}</span>
+          </div>
+
+          @if (cargando()) {
+            <div class="d-flex align-items-center gap-3 py-5" role="status">
+              <span class="spinner-border text-primary" aria-hidden="true"></span>
+              <span class="text-body-secondary">Cargando cursos asignados…</span>
+            </div>
+          } @else if (cursos().length) {
+            <div class="row g-3">
+              @for (curso of cursos(); track curso.id) {
+                <div class="col-12">
+                  <article class="card h-100" [class.border-success]="cursoActivo(curso)">
+                    <div class="card-body">
+                      <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div class="min-w-0">
+                          <p
+                            class="small text-uppercase text-body-secondary fw-semibold mb-1 text-truncate"
+                          >
+                            {{ colegioNombre(curso.colegioId) }}
+                          </p>
+                          <h3 class="h5 fw-bold mb-1">{{ curso.grado }} {{ curso.paralelo }}</h3>
+                          <p class="small text-body-secondary mb-0">
+                            {{ curso.nivel }} · Gestión {{ curso.gestion }}
+                          </p>
+                        </div>
+                        @if (cursoActivo(curso)) {
+                          <span class="badge text-bg-success text-nowrap">
+                            <i class="bi bi-check2-circle me-1"></i>Activo
+                          </span>
+                        }
+                      </div>
+
+                      <div class="d-flex flex-wrap gap-2 my-3">
+                        <span class="badge rounded-pill text-bg-light border text-dark">
+                          <i class="bi bi-journal-bookmark me-1"></i
+                          >{{ curso.config.areas.length }} áreas
+                        </span>
+                        <span class="badge rounded-pill text-bg-light border text-dark">
+                          <i class="bi bi-calendar3 me-1"></i>{{ curso.config.meses.length }} meses
+                        </span>
+                        <span class="badge rounded-pill text-bg-light border text-dark">
+                          <i class="bi bi-lock me-1"></i>{{ estadoTrimestres(curso) }}
+                        </span>
+                      </div>
+
+                      <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-sm btn-primary" (click)="abrirCurso(curso)">
+                          <i class="bi bi-box-arrow-in-right me-1"></i>Abrir curso
+                        </button>
+                        <button
+                          class="btn btn-sm btn-outline-secondary"
+                          (click)="abrirCurso(curso, '/estudiantes')"
+                        >
+                          <i class="bi bi-people me-1"></i>Estudiantes
+                        </button>
+                        <button
+                          class="btn btn-sm btn-outline-secondary"
+                          (click)="abrirCurso(curso, '/asistencia')"
+                        >
+                          <i class="bi bi-calendar-check me-1"></i>Asistencia
+                        </button>
+                        <button
+                          class="btn btn-sm btn-outline-secondary"
+                          (click)="abrirCurso(curso, '/evaluacion')"
+                        >
+                          <i class="bi bi-pencil-square me-1"></i>Evaluación
+                        </button>
+                        <button
+                          class="btn btn-sm btn-outline-secondary"
+                          (click)="abrirCurso(curso, '/informes')"
+                        >
+                          <i class="bi bi-file-earmark-bar-graph me-1"></i>Informes
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="text-center text-body-secondary py-5">
+              <i class="bi bi-inbox display-6 d-block mb-3"></i>
+              <h3 class="h6 fw-bold text-body">Sin cursos asignados</h3>
+              <p class="small mb-0">
+                {{
+                  rol() === 'administrador'
+                    ? 'Crea un curso desde Configuración para comenzar.'
+                    : 'Solicita al administrador que asigne un curso o grado a tu cuenta.'
+                }}
+              </p>
+              @if (rol() === 'administrador') {
+                <a class="btn btn-sm btn-primary mt-3" routerLink="/configuracion">
+                  <i class="bi bi-plus-lg me-1"></i>Crear curso
+                </a>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="alert alert-info mb-0">
+    <i class="bi bi-shield-check me-2"></i>
+    @if (rol() === 'administrador') {
+      La selección de curso del panel usa la lista de cursos disponibles. Las reglas de Firestore
+      validan cada lectura y escritura.
+    } @else {
+      El acceso está limitado a tus cursos asignados. Aunque cambies de curso en el panel, Firestore
+      valida que el curso pertenezca a tu UID antes de permitir cualquier lectura o escritura.
+    }
+  </div>
+</section>

@@ -2,9 +2,13 @@
   <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
     <div><p class="small text-uppercase text-success fw-semibold mb-1">RESULTADOS ACADÉMICOS</p>
       <h1 class="h3 fw-bold mb-1">Informes</h1>
-      <p class="text-body-secondary mb-0">Centralizadores, promedios anuales y estadística del curso.</p></div>
+      <p class="text-body-secondary mb-0">Centralizadores, resumen por estudiante, asistencia y estadística del curso.</p></div>
     <div class="d-flex flex-wrap gap-2">
       <button class="btn btn-outline-secondary" (click)="abrirVistaPrevia()"><i class="bi bi-eye me-2"></i>Vista previa</button>
+      <button class="btn btn-outline-secondary" (click)="descargar()" [disabled]="descargando()" title="Descargar el informe como archivo HTML">
+        @if (descargando()) { <span class="spinner-border spinner-border-sm me-2"></span>Descargando… }
+        @else { <i class="bi bi-download me-2"></i>Descargar }
+      </button>
       <button class="btn btn-outline-secondary" (click)="imprimir()"><i class="bi bi-printer me-2"></i>Imprimir / PDF</button>
     </div>
   </div>
@@ -12,6 +16,8 @@
   <ul class="nav nav-tabs mb-3">
     <li class="nav-item"><button class="nav-link" [class.active]="vista() === 'centralizador'" (click)="cambiarVista('centralizador')">
       <i class="bi bi-table me-2"></i>Centralizador</button></li>
+    <li class="nav-item"><button class="nav-link" [class.active]="vista() === 'resumen'" (click)="cambiarVista('resumen')">
+      <i class="bi bi-person-lines-fill me-2"></i>Resumen por estudiante</button></li>
     <li class="nav-item"><button class="nav-link" [class.active]="vista() === 'estadistica'" (click)="cambiarVista('estadistica')">
       <i class="bi bi-pie-chart me-2"></i>Estadística</button></li>
   </ul>
@@ -23,8 +29,16 @@
         }
         <div class="text-center">
           <h1 class="h5 fw-bold mb-1">{{ datosColegio.nombre }}</h1>
-          <p class="small mb-0">{{ datosColegio.departamento }} · Distrito {{ datosColegio.distrito }}</p>
+          <p class="small mb-0">
+            @if (datosColegio.nivel) { Nivel {{ datosColegio.nivel }} · }
+            {{ datosColegio.departamento }} · Distrito {{ datosColegio.distrito }}
+          </p>
           <p class="small mb-0">{{ cursoActual.curso()?.grado }} {{ cursoActual.curso()?.paralelo }} · Gestión {{ cursoActual.curso()?.gestion }}</p>
+          <p class="small fw-semibold mb-0">
+            @if (vista() === 'centralizador') { Centralizador anual }
+            @else if (vista() === 'resumen') { Resumen por estudiante }
+            @else { Estadística de estudiantes }
+          </p>
         </div>
       </div>
     }
@@ -115,6 +129,282 @@
         </div>
       </section>
     }
+  } @else if (vista() === 'resumen') {
+    @if (modoFicha()) {
+      <div class="d-print-none mb-3">
+        <button class="btn btn-outline-secondary" type="button" (click)="mostrarResumenCurso()">
+          <i class="bi bi-arrow-left me-1"></i>Volver al resumen del curso
+        </button>
+      </div>
+    }
+
+    @if (!modoFicha()) {
+      <section class="card shadow-sm mb-3">
+        <div class="card-body">
+          <div class="mb-3">
+            <h2 class="h5 fw-bold mb-1">Resumen general del curso</h2>
+            <p class="small text-body-secondary mb-0">Notas, asistencia y llamadas de atención del curso.</p>
+          </div>
+          <div class="row g-3">
+            <div class="col-6 col-lg-3"><article class="card bg-body-tertiary h-100"><div class="card-body">
+              <span class="small text-body-secondary">Estudiantes efectivos</span>
+              <strong class="d-block fs-3">{{ efectivos() }}</strong>
+              <small class="text-body-secondary">{{ estudiantes().length }} inscritos</small>
+            </div></article></div>
+            <div class="col-6 col-lg-3"><article class="card bg-body-tertiary h-100"><div class="card-body">
+              <span class="small text-body-secondary">Promedio general</span>
+              <strong class="d-block fs-3">{{ promedioCurso() ?? '—' }}</strong>
+              <small class="text-body-secondary">Escala 0–100</small>
+            </div></article></div>
+            <div class="col-6 col-lg-3"><article class="card bg-body-tertiary h-100"><div class="card-body">
+              <span class="small text-body-secondary">Asistencia promedio</span>
+              <strong class="d-block fs-3">{{ asistenciaPromedioCurso() === null ? '—' : (asistenciaPromedioCurso() | number:'1.0-0') + '%' }}</strong>
+              <small class="text-body-secondary">Meses registrados</small>
+            </div></article></div>
+            <div class="col-6 col-lg-3"><article class="card bg-body-tertiary h-100"><div class="card-body">
+              <span class="small text-body-secondary">Llamadas de atención</span>
+              <strong class="d-block fs-3">{{ totalLlamadasCurso() }}</strong>
+              <small class="text-body-secondary">Registradas en el curso</small>
+            </div></article></div>
+          </div>
+        </div>
+      </section>
+    }
+
+    <section class="card shadow-sm mb-3 d-print-none">
+      <div class="card-body">
+        <div class="row align-items-end g-3">
+          <div class="col-12 col-lg-8">
+            <label class="form-label" for="estudiante-ficha">Estudiante para la ficha</label>
+            <select id="estudiante-ficha" class="form-select" [value]="estudianteFichaId() ?? ''" (change)="seleccionarFicha($event)">
+              <option value="">Selecciona un estudiante</option>
+              @for (estudiante of estudiantes(); track estudiante.id) {
+                <option [value]="estudiante.id">{{ estudiante.apellidos }}, {{ estudiante.nombres }} · {{ estudiante.estado }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-12 col-lg-4 text-lg-end">
+            <span class="badge text-bg-light border">{{ estudiantes().length }} estudiantes</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    @if (!modoFicha()) {
+      <section class="card shadow-sm mb-3">
+        <div class="card-body">
+          <div class="mb-3">
+            <h2 class="h5 fw-bold mb-1">Resumen por estudiante</h2>
+            <p class="small text-body-secondary mb-0">Promedios anuales, asistencia y llamadas de atención.</p>
+          </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered table-hover align-middle mb-0">
+            <thead class="table-light"><tr>
+              <th class="text-center">N°</th><th>ESTUDIANTE</th><th class="text-center">PROMEDIO</th>
+              <th class="text-center">ÁREAS APROBADAS</th><th class="text-center">ASISTENCIA</th>
+              <th class="text-center">FALTAS</th><th class="text-center">LLAMADAS</th>
+              <th class="text-center d-print-none">FICHA</th>
+            </tr></thead>
+            <tbody>
+              @for (estudiante of estudiantes(); track estudiante.id) {
+                <tr [class.table-secondary]="estudiante.estado !== 'EFECTIVO'">
+                  <td class="text-center">{{ estudiante.nro }}</td>
+                  <td><strong>{{ estudiante.apellidos }}, {{ estudiante.nombres }}</strong>
+                    <small class="d-block text-body-secondary">{{ estudiante.estado }}</small></td>
+                  <td class="text-center fw-bold">{{ promedioGeneralAnual(estudiante) ?? '—' }}</td>
+                  <td class="text-center">
+                    @if (areasAprobadas(estudiante) !== null) {
+                      {{ areasAprobadas(estudiante) }} / {{ totalAreas() }}
+                      @if (porcentajeAprobacion(estudiante) !== null) {
+                        <small class="d-block text-body-secondary">{{ porcentajeAprobacion(estudiante) }}%</small>
+                      }
+                    } @else { — }
+                  </td>
+                  <td class="text-center">
+                    @if (resumenAsistencia(estudiante.id).porcentaje !== null) {
+                      {{ resumenAsistencia(estudiante.id).porcentaje | number:'1.0-0' }}%
+                    } @else { — }
+                  </td>
+                  <td class="text-center">{{ resumenAsistencia(estudiante.id).faltas }}</td>
+                  <td class="text-center">
+                    {{ totalLlamadas(estudiante.id) }}
+                    @if (llamadasGraves(estudiante.id)) {
+                      <small class="d-block text-danger">{{ llamadasGraves(estudiante.id) }} grave(s)</small>
+                    }
+                  </td>
+                  <td class="text-center d-print-none">
+                    <button class="btn btn-sm btn-outline-primary" type="button" (click)="verFicha(estudiante)">
+                      <i class="bi bi-person-lines-fill me-1"></i>Ver
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8"><div class="text-center text-body-secondary p-4">
+                  <i class="bi bi-people fs-3 d-block mb-2"></i><strong class="d-block text-body">Sin estudiantes en el curso</strong>
+                  <small>Agrega estudiantes para generar el resumen.</small></div></td></tr>
+              }
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </section>
+    }
+
+    @if (estudianteFicha(); as estudiante) {
+      <section class="card shadow-sm mb-3 ficha-estudiante">
+        <div class="card-body">
+          <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-start gap-3 mb-3">
+            <div>
+              <p class="small text-uppercase text-success fw-semibold mb-1">Ficha del estudiante</p>
+              <h2 class="h4 fw-bold mb-1">{{ estudiante.apellidos }}, {{ estudiante.nombres }}</h2>
+              <p class="small text-body-secondary mb-0">
+                RUDE: {{ estudiante.rude || '—' }} · C.I.: {{ estudiante.ci || '—' }} ·
+                {{ cursoActual.curso()?.grado }} {{ cursoActual.curso()?.paralelo }} ·
+                Gestión {{ cursoActual.curso()?.gestion }}
+              </p>
+            </div>
+            <span class="badge" [class.text-bg-success]="estudiante.estado === 'EFECTIVO'" [class.text-bg-secondary]="estudiante.estado !== 'EFECTIVO'">{{ estudiante.estado }}</span>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100">
+              <span class="small text-body-secondary d-block">Promedio general</span>
+              <strong class="fs-5">{{ promedioGeneralAnual(estudiante) ?? '—' }}</strong></div></div>
+            <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100">
+              <span class="small text-body-secondary d-block">Áreas aprobadas</span>
+              <strong class="fs-5">{{ areasAprobadas(estudiante) ?? '—' }} / {{ totalAreas() }}</strong>
+              @if (porcentajeAprobacion(estudiante) !== null) {
+                <small class="d-block text-body-secondary">{{ porcentajeAprobacion(estudiante) }}%</small>
+              }</div></div>
+            <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100">
+              <span class="small text-body-secondary d-block">Asistencia</span>
+              <strong class="fs-5">{{ resumenAsistencia(estudiante.id).porcentaje === null ? '—' : (resumenAsistencia(estudiante.id).porcentaje | number:'1.0-0') + '%' }}</strong></div></div>
+            <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100">
+              <span class="small text-body-secondary d-block">Faltas</span>
+              <strong class="fs-5">{{ resumenAsistencia(estudiante.id).faltas }}</strong></div></div>
+            <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100">
+              <span class="small text-body-secondary d-block">Atrasos</span>
+              <strong class="fs-5">{{ resumenAsistencia(estudiante.id).atrasos }}</strong></div></div>
+            <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100">
+              <span class="small text-body-secondary d-block">Llamadas</span>
+              <strong class="fs-5">{{ totalLlamadas(estudiante.id) }}</strong></div></div>
+          </div>
+
+          <h3 class="h6 fw-bold">Notas por área</h3>
+          <div class="table-responsive mb-4">
+            <table class="table table-sm table-bordered align-middle mb-0">
+              <thead class="table-light"><tr>
+                <th>ÁREA CURRICULAR</th>
+                @for (trim of trimestres; track trim; let i = $index) { <th class="text-center">{{ i + 1 }}T</th> }
+                <th class="text-center">ANUAL</th><th class="text-center">SITUACIÓN</th>
+              </tr></thead>
+              <tbody>
+                @for (area of cursoActual.curso()?.config?.areas ?? []; track area) {
+                  <tr>
+                    <td>{{ area }}</td>
+                    @for (trim of trimestres; track trim) {
+                      <td class="text-center">{{ notaArea(estudiante, area, trim)?.total ?? '—' }}</td>
+                    }
+                    <td class="text-center fw-bold">{{ promedioAnualArea(estudiante, area) ?? '—' }}</td>
+                    <td class="text-center">
+                      @if (situacionArea(estudiante, area); as situacion) {
+                        <span class="badge" [class.text-bg-success]="situacion === 'APROBADO'" [class.text-bg-danger]="situacion === 'REPROBADO'">{{ situacion }}</span>
+                      } @else { — }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="text-center text-body-secondary p-3">Sin áreas configuradas.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-lg-5">
+              <h3 class="h6 fw-bold">Resumen de asistencia</h3>
+              <div class="table-responsive">
+                <table class="table table-sm table-bordered mb-0">
+                  <thead class="table-light"><tr><th>INDICADOR</th><th class="text-center">VALOR</th></tr></thead>
+                  <tbody>
+                    <tr><td>Días trabajados</td><td class="text-center">{{ resumenAsistencia(estudiante.id).diasTrabajados }}</td></tr>
+                    <tr><td>Atrasos</td><td class="text-center">{{ resumenAsistencia(estudiante.id).atrasos }}</td></tr>
+                    <tr><td>Licencias</td><td class="text-center">{{ resumenAsistencia(estudiante.id).licencias }}</td></tr>
+                    <tr><td>Faltas</td><td class="text-center">{{ resumenAsistencia(estudiante.id).faltas }}</td></tr>
+                    <tr><td class="fw-bold">Porcentaje de asistencia</td><td class="text-center fw-bold">{{ resumenAsistencia(estudiante.id).porcentaje === null ? '—' : (resumenAsistencia(estudiante.id).porcentaje | number:'1.0-0') + '%' }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="col-12 col-lg-7">
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                <h3 class="h6 fw-bold mb-0">Llamadas de atención</h3>
+                <span class="badge text-bg-light border">{{ totalLlamadas(estudiante.id) }} registradas</span>
+              </div>
+              @if (llamadasDe(estudiante.id).length) {
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-light"><tr><th>FECHA</th><th>MOTIVO</th><th class="text-center">GRAVEDAD</th><th>DETALLE</th></tr></thead>
+                    <tbody>
+                      @for (llamada of llamadasDe(estudiante.id); track llamada.id) {
+                        <tr>
+                          <td class="text-nowrap">{{ fechaCorta(llamada.fecha) }}</td>
+                          <td>{{ llamada.motivo }}</td>
+                          <td class="text-center"><span class="badge" [class.text-bg-warning]="llamada.gravedad === 'Leve'" [class.text-bg-danger]="llamada.gravedad !== 'Leve'">{{ llamada.gravedad }}</span></td>
+                          <td>{{ llamada.descripcion || '—' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p class="small text-body-secondary border rounded p-3 mb-0">Sin llamadas de atención registradas.</p>
+              }
+            </div>
+          </div>
+
+          <div class="border-top pt-3 d-print-none">
+            <h3 class="h6 fw-bold">Registrar llamada de atención</h3>
+            @if (mensajeLlamada()) { <div class="alert alert-success py-2" role="status">{{ mensajeLlamada() }}</div> }
+            <form [formGroup]="formularioLlamada" (ngSubmit)="registrarLlamada()" class="row g-2 align-items-end">
+              <div class="col-12 col-md-3">
+                <label class="form-label" for="llamada-fecha">Fecha *</label>
+                <input id="llamada-fecha" type="date" class="form-control" formControlName="fecha">
+              </div>
+              <div class="col-12 col-md-3">
+                <label class="form-label" for="llamada-motivo">Motivo *</label>
+                <select id="llamada-motivo" class="form-select" formControlName="motivo">
+                  @for (motivo of motivosLlamada; track motivo) { <option [value]="motivo">{{ motivo }}</option> }
+                </select>
+              </div>
+              <div class="col-12 col-md-2">
+                <label class="form-label" for="llamada-gravedad">Gravedad *</label>
+                <select id="llamada-gravedad" class="form-select" formControlName="gravedad">
+                  @for (gravedad of gravedades; track gravedad) { <option [value]="gravedad">{{ gravedad }}</option> }
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="llamada-descripcion">Detalle</label>
+                <input id="llamada-descripcion" class="form-control" formControlName="descripcion" maxlength="300" placeholder="Descripción opcional">
+              </div>
+              <div class="col-12">
+                <button class="btn btn-primary" type="submit" [disabled]="formularioLlamada.invalid || guardandoLlamada()">
+                  @if (guardandoLlamada()) { <span class="spinner-border spinner-border-sm me-2"></span>Guardando… }
+                  @else { <i class="bi bi-plus-lg me-1"></i>Registrar llamada }
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    } @else {
+      <section class="card shadow-sm mb-3">
+        <div class="card-body text-center text-body-secondary py-5">
+          <i class="bi bi-person-lines-fill fs-3 d-block mb-2"></i>
+          <strong class="d-block text-body">Selecciona un estudiante</strong>
+          <small>Elige un estudiante para ver su ficha con notas, asistencia y llamadas de atención.</small>
+        </div>
+      </section>
+    }
   } @else {
     <section class="card shadow-sm">
       <div class="card-body">
@@ -169,6 +459,10 @@
               <i class="bi bi-file-earmark-break me-1"></i>Horizontal
             </button>
           </div>
+          <button type="button" class="btn btn-sm btn-outline-light" (click)="descargar()" [disabled]="descargando()">
+            @if (descargando()) { <span class="spinner-border spinner-border-sm me-1"></span>Descargando… }
+            @else { <i class="bi bi-download me-1"></i>Descargar }
+          </button>
           <button type="button" class="btn btn-sm btn-outline-light" (click)="cerrarVistaPrevia()">
             <i class="bi bi-x-lg me-1"></i>Cerrar
           </button>

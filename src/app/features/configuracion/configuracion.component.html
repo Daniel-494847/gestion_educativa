@@ -19,6 +19,8 @@
             <div class="col-12 col-md-6"><label class="form-label">Distrito *</label><input class="form-control" formControlName="distrito"></div>
             <div class="col-12 col-md-6"><label class="form-label">Turno *</label><select class="form-select" formControlName="turno">
               <option>Mañana</option><option>Tarde</option><option>Noche</option></select></div>
+            <div class="col-12 col-md-6"><label class="form-label">Nivel educativo *</label><select class="form-select" formControlName="nivel">
+              <option>Primaria</option><option>Secundaria</option></select></div>
             <div class="col-12 col-md-6"><label class="form-label">Dependencia</label><input class="form-control" formControlName="dependencia"></div>
             <div class="col-12 col-md-6"><label class="form-label">Director/a</label><input class="form-control" formControlName="director"></div>
             <div class="col-12"><label class="form-label">Escudo (PNG, JPG o WEBP)</label>
@@ -45,7 +47,7 @@
             <div class="col-12"><label class="form-label">Colegio *</label>
               <select class="form-select" formControlName="colegioId">
                 <option value="">Selecciona un colegio</option>
-                @for (colegio of colegios(); track colegio.id) { <option [value]="colegio.id">{{ colegio.nombre }}</option> }
+                @for (colegio of colegios(); track colegio.id) { <option [value]="colegio.id">{{ colegio.nombre }} · {{ colegio.nivel || 'Sin nivel' }}</option> }
               </select></div>
             <div class="col-12 col-md-6"><label class="form-label">Grado *</label><select class="form-select" formControlName="grado">
               @for (grado of grados; track grado) { <option [value]="grado">{{ grado }}</option> }</select></div>
@@ -53,11 +55,22 @@
             <div class="col-12 col-md-6"><label class="form-label">Nivel *</label><select class="form-select" formControlName="nivel">
               <option>Primaria</option><option>Secundaria</option></select></div>
             <div class="col-12 col-md-6"><label class="form-label">Gestión *</label><input type="number" class="form-control" formControlName="gestion"></div>
-            <div class="col-12"><label class="form-label">UID del maestro asignado *</label>
-              <input class="form-control" formControlName="maestroUid" placeholder="UID de Firebase Auth">
-              <div class="form-text">Obtén el UID en Firebase Authentication; no uses el correo como UID.</div></div>
+            <div class="col-12"><label class="form-label">Docente asignado *</label>
+              <select class="form-select" formControlName="maestroUid">
+                <option value="">Selecciona un docente</option>
+                @for (docente of docentesDisponibles(); track docente.uid) {
+                  <option [value]="docente.uid">{{ docente.nombre }} · {{ docente.correo }}</option>
+                }
+              </select>
+              <div class="form-text">Solo aparecen docentes con acceso al colegio seleccionado.
+                <a routerLink="/docentes">Gestionar docentes</a>.</div>
+              @if (formularioCurso.controls.colegioId.value && !docentesDisponibles().length) {
+                <div class="form-text text-danger">Este colegio aún no tiene docentes.
+                  <a routerLink="/docentes">Crea y asigna uno</a>.</div>
+              }
+            </div>
           </div>
-          <button class="btn btn-primary mt-3" [disabled]="formularioCurso.invalid || guardando() || !colegios().length">
+          <button class="btn btn-primary mt-3" [disabled]="formularioCurso.invalid || guardando() || !colegios().length || !docentesDisponibles().length">
             <i class="bi bi-plus-lg me-1"></i>Crear curso
           </button>
         </form>

@@ -161,6 +161,10 @@ input[type='number'] {
     border: 0 !important;
   }
 
+  .ficha-estudiante {
+    break-before: page;
+  }
+
   .form-control,
   .form-select {
     border: 0 !important;

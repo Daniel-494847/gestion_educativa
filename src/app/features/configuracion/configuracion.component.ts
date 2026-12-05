@@ -1,19 +1,28 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { serverTimestamp } from 'firebase/firestore';
 import { AuthService } from '../../core/auth/auth.service';
 import { CursoActualService } from '../../core/services/curso-actual.service';
 import { DatosService } from '../../core/services/datos.service';
-import { Colegio, ConfigCurso, Curso, DimensionConfig, Trimestre } from '../../models/academico.model';
+import {
+  Colegio,
+  ConfigCurso,
+  Curso,
+  DimensionConfig,
+  NivelEducativo,
+  Trimestre,
+  UsuarioDocente,
+} from '../../models/academico.model';
 
 type DimensionNombre = keyof ConfigCurso['dimensiones'];
 
 @Component({
   selector: 'app-configuracion',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './configuracion.component.html',
 })
 export class ConfiguracionComponent {
@@ -23,6 +32,7 @@ export class ConfiguracionComponent {
   private readonly formBuilder = inject(FormBuilder);
   readonly cursoActual = inject(CursoActualService);
   readonly colegios = signal<Colegio[]>([]);
+  readonly docentes = signal<UsuarioDocente[]>([]);
   readonly dimensiones = signal<ConfigCurso['dimensiones']>({
     ser: { max: 10, criterios: 2 },
     saber: { max: 45, criterios: 6 },
@@ -50,6 +60,7 @@ export class ConfiguracionComponent {
     distrito: ['Bermejo', Validators.required],
     turno: ['Mañana', Validators.required],
     dependencia: ['Fiscal'],
+    nivel: ['Primaria' as NivelEducativo, Validators.required],
     director: [''],
   });
   readonly formularioCurso = this.formBuilder.nonNullable.group({
@@ -85,6 +96,29 @@ export class ConfiguracionComponent {
           }
         },
         error: () => this.error.set('No se pudieron cargar los colegios.'),
+      });
+    this.datos
+      .observarUsuarios()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (usuarios) =>
+          this.docentes.set(usuarios.filter((usuario) => usuario.rol === 'maestro')),
+        error: () => this.error.set('No se pudo cargar la lista de docentes.'),
+      });
+    this.formularioCurso.controls.colegioId.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((colegioId) => {
+        const colegio = this.colegios().find((actual) => actual.id === colegioId);
+        if (colegio?.nivel) {
+          this.formularioCurso.controls.nivel.setValue(colegio.nivel);
+        }
+        const asignado = this.formularioCurso.controls.maestroUid.value;
+        const sigueDisponible = this.docentes().some(
+          (docente) => docente.uid === asignado && docente.colegios?.includes(colegioId),
+        );
+        if (asignado && !sigueDisponible) {
+          this.formularioCurso.controls.maestroUid.setValue('');
+        }
       });
     effect(() => {
       const curso = this.cursoActual.curso();
@@ -270,6 +304,7 @@ export class ConfiguracionComponent {
         ...(this.escudo() ? { escudoBase64: this.escudo() } : {}),
       });
       this.formularioCurso.controls.colegioId.setValue(colegioId);
+      this.formularioCurso.controls.nivel.setValue(datos.nivel);
       this.formularioColegio.reset({
         nombre: '',
         sie: '',
@@ -277,6 +312,7 @@ export class ConfiguracionComponent {
         distrito: 'Bermejo',
         turno: 'Mañana',
         dependencia: 'Fiscal',
+        nivel: 'Primaria',
         director: '',
       });
       this.escudo.set('');
@@ -288,11 +324,22 @@ export class ConfiguracionComponent {
     }
   }
 
+  docentesDisponibles(): UsuarioDocente[] {
+    const colegioId = this.formularioCurso.controls.colegioId.value;
+    if (!colegioId) return [];
+    return this.docentes().filter((docente) => docente.colegios?.includes(colegioId));
+  }
+
   async crearCurso(): Promise<void> {
     if (this.formularioCurso.invalid || this.guardando()) return;
+    const datos = this.formularioCurso.getRawValue();
+    const docente = this.docentesDisponibles().find((actual) => actual.uid === datos.maestroUid);
+    if (!docente) {
+      this.error.set('Selecciona un docente con acceso al colegio del curso.');
+      return;
+    }
     this.guardando.set(true);
     this.error.set('');
-    const datos = this.formularioCurso.getRawValue();
     const curso = {
       grado: datos.grado,
       paralelo: datos.paralelo.trim().toUpperCase(),

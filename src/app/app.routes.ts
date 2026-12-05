@@ -9,6 +9,16 @@ export const routes: Routes = [
       import('./features/auth/login.component').then((modulo) => modulo.LoginComponent),
   },
   {
+    path: 'recuperar',
+    loadComponent: () =>
+      import('./features/auth/recuperar.component').then((modulo) => modulo.RecuperarComponent),
+  },
+  {
+    path: 'restablecer',
+    loadComponent: () =>
+      import('./features/auth/restablecer.component').then((modulo) => modulo.RestablecerComponent),
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () =>
@@ -20,6 +30,11 @@ export const routes: Routes = [
           import('./features/dashboard/dashboard.component').then(
             (modulo) => modulo.DashboardComponent,
           ),
+      },
+      {
+        path: 'perfil',
+        loadComponent: () =>
+          import('./features/perfil/perfil.component').then((modulo) => modulo.PerfilComponent),
       },
       {
         path: 'estudiantes',
@@ -47,6 +62,14 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/informes/informes.component').then(
             (modulo) => modulo.InformesComponent,
+          ),
+      },
+      {
+        path: 'docentes',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/docentes/docentes.component').then(
+            (modulo) => modulo.DocentesComponent,
           ),
       },
       {

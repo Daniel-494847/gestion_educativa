@@ -63,11 +63,12 @@ service cloud.firestore {
     function colegioValido(datos) {
       return datos.keys().hasOnly([
           'nombre', 'sie', 'departamento', 'distrito', 'turno', 'dependencia',
-          'director', 'escudoBase64'
+          'nivel', 'director', 'escudoBase64'
         ])
         && datos.nombre is string
         && datos.nombre.size() > 0
         && datos.sie is string
+        && datos.nivel in ['Primaria', 'Secundaria']
         && (!('escudoBase64' in datos)
           || (datos.escudoBase64 is string
             && datos.escudoBase64.size() <= 153600
@@ -111,6 +112,26 @@ service cloud.firestore {
         && datos.apoderado.keys().hasOnly(['nombre', 'celular'])
         && datos.apoderado.nombre is string
         && datos.apoderado.celular is string;
+    }
+
+    function llamadaValida(datos) {
+      return datos.keys().hasOnly([
+          'estudianteId', 'fecha', 'motivo', 'descripcion', 'gravedad',
+          'registradoPor', 'creadoEn'
+        ])
+        && datos.estudianteId is string
+        && datos.estudianteId.size() > 0
+        && datos.fecha is string
+        && datos.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && datos.motivo is string
+        && datos.motivo.size() > 0
+        && datos.motivo.size() <= 80
+        && datos.descripcion is string
+        && datos.descripcion.size() <= 300
+        && datos.gravedad in ['Leve', 'Grave', 'Muy grave']
+        && datos.registradoPor is string
+        && datos.registradoPor.size() > 0
+        && datos.creadoEn is timestamp;
     }
 
     match /usuarios/{uid} {
@@ -184,6 +205,20 @@ service cloud.firestore {
             allow read: if puedeAccederCurso(colegioId, cursoId);
             allow write: if false;
           }
+        }
+
+        match /llamadasAtencion/{llamadaId} {
+          allow read: if puedeAccederCurso(colegioId, cursoId);
+          allow create: if (rolAdministrador()
+              || (rolMaestro() && puedeAccederCurso(colegioId, cursoId)))
+            && llamadaValida(request.resource.data)
+            && request.resource.data.registradoPor == request.auth.uid;
+          allow update: if (rolAdministrador()
+              || (rolMaestro() && puedeAccederCurso(colegioId, cursoId)))
+            && llamadaValida(request.resource.data)
+            && request.resource.data.registradoPor == resource.data.registradoPor;
+          allow delete: if rolAdministrador()
+            || (rolMaestro() && puedeAccederCurso(colegioId, cursoId));
         }
 
         match /auditoria/{auditId} {
