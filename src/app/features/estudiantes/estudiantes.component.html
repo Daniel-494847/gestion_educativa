@@ -1,0 +1,132 @@
+<section class="container-fluid p-0">
+  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+    <div><p class="small text-uppercase text-success fw-semibold mb-1">REGISTRO ACADÉMICO</p>
+      <h1 class="h3 fw-bold mb-1">Estudiantes</h1>
+      <p class="text-body-secondary mb-0">Una lista única para todos los registros del curso.</p></div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-primary" (click)="mostrarImportacion.set(!mostrarImportacion())" [disabled]="!cursoActual.curso()">
+        <i class="bi bi-file-earmark-spreadsheet me-2"></i>Importar desde Excel
+      </button>
+      <button class="btn btn-primary" (click)="abrirNuevo()" [disabled]="!cursoActual.curso()">
+        <i class="bi bi-person-plus me-2"></i>Añadir estudiante
+      </button>
+    </div>
+  </div>
+  @if (aviso()) { <div class="alert alert-success alert-dismissible" role="status">{{ aviso() }}
+    <button type="button" class="btn-close" aria-label="Cerrar" (click)="aviso.set('')"></button></div> }
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+
+  @if (mostrarImportacion()) {
+    <section class="card shadow-sm mb-4"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div><h2 class="h5 fw-bold mb-1">Importar desde una hoja de cálculo</h2>
+          <p class="small text-body-secondary mb-0">Copia y pega filas separadas por tabuladores. No conviertas RUDE ni C.I. a números.</p></div>
+        <button type="button" class="btn-close" aria-label="Cerrar importación" (click)="mostrarImportacion.set(false)"></button>
+      </div>
+      <p class="small mb-2"><strong>Orden de columnas:</strong> Apellidos · Nombres · RUDE · C.I. · Fecha (AAAA-MM-DD) · Género (M/F).</p>
+      <textarea class="form-control font-monospace mb-3" rows="5" aria-label="Filas copiadas de Excel"
+        placeholder="Apellidos&#9;Nombres&#9;RUDE&#9;C.I.&#9;Fecha de nacimiento&#9;Género"
+        [value]="textoImportacion()" (input)="actualizarTextoImportacion($event)"></textarea>
+      @if (previsualizacionImportacion().length) {
+        <div class="table-responsive mb-3">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead class="table-light"><tr><th>LÍNEA</th><th>ESTUDIANTE</th><th>VALIDACIÓN</th></tr></thead>
+            <tbody>@for (fila of previsualizacionImportacion(); track fila.linea) {
+              <tr><td>{{ fila.linea }}</td><td>{{ fila.resumen }}</td><td>
+                @if (fila.errores.length) { <span class="text-danger">{{ fila.errores.join(' ') }}</span> }
+                @else { <span class="text-success"><i class="bi bi-check-circle me-1"></i>Lista para importar</span> }
+              </td></tr>
+            }</tbody>
+          </table>
+        </div>
+      }
+      <div class="d-flex justify-content-end">
+        <button class="btn btn-primary" (click)="importarLista()"
+          [disabled]="guardando() || !importacionValida()">
+          @if (guardando()) { Importando… } @else { <i class="bi bi-cloud-arrow-up me-1"></i>Importar estudiantes }
+        </button>
+      </div>
+    </div></section>
+  }
+
+  @if (mostrarFormulario()) {
+    <form class="card shadow-sm mb-4" [formGroup]="formulario" (ngSubmit)="guardar()">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div><h2 class="h5 fw-bold mb-1">{{ editando() ? 'Editar estudiante' : 'Nuevo estudiante' }}</h2>
+            <p class="small text-body-secondary mb-0">Los campos RUDE y C.I. se conservan como texto.</p></div>
+          <button type="button" class="btn-close" aria-label="Cerrar" (click)="cancelarEdicion()"></button>
+        </div>
+        <div class="row g-3">
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Apellidos *</label><input class="form-control" formControlName="apellidos"></div>
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Nombres *</label><input class="form-control" formControlName="nombres"></div>
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">RUDE</label><input class="form-control" formControlName="rude"></div>
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">C.I.</label><input class="form-control" formControlName="ci"></div>
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Fecha de nacimiento</label><input type="date" class="form-control" formControlName="fechaNac"></div>
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Género</label><select class="form-select" formControlName="genero">
+            <option value="F">Femenino</option><option value="M">Masculino</option></select></div>
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Procedencia</label><input class="form-control" formControlName="procedencia"></div>
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Apoderado/a</label><input class="form-control" formControlName="apoderadoNombre"></div>
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Celular del apoderado</label><input type="tel" class="form-control" formControlName="apoderadoCelular"></div>
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Domicilio</label><input class="form-control" formControlName="domicilio"></div>
+          <div class="col-12 col-md-6 col-lg-4"><label class="form-label">Estado</label><select class="form-select" formControlName="estado">
+            @for (estado of estados; track estado) { <option [value]="estado">{{ estado }}</option> }</select></div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary" (click)="cancelarEdicion()">Cancelar</button>
+          <button class="btn btn-primary" [disabled]="formulario.invalid || guardando()">
+            @if (guardando()) { Guardando… } @else { Guardar estudiante }
+          </button>
+        </div>
+      </div>
+    </form>
+  }
+
+  <section class="card shadow-sm">
+    <div class="card-body">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
+        <div><h2 class="h5 fw-bold mb-1">Lista del curso</h2><p class="small text-body-secondary mb-0">{{ estudiantes().length }} estudiantes registrados</p></div>
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input class="form-control" placeholder="Buscar por nombre o RUDE" [value]="buscando()"
+            (input)="actualizarBusqueda($event)">
+        </div>
+      </div>
+      @if (cursoActual.curso()) {
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>N.º</th><th>ESTUDIANTE</th><th>RUDE</th><th>GÉNERO</th><th>ESTADO</th><th class="text-end">ACCIONES</th></tr></thead>
+            <tbody>
+              @for (estudiante of estudiantesFiltrados(); track estudiante.id) {
+                <tr>
+                  <td class="text-body-secondary">{{ estudiante.nro }}</td>
+                  <td><strong>{{ estudiante.apellidos }}, {{ estudiante.nombres }}</strong>
+                    <small class="d-block text-body-secondary">{{ estudiante.ci || 'Sin C.I. registrado' }}</small></td>
+                  <td class="text-body-secondary">{{ estudiante.rude || '—' }}</td>
+                  <td>{{ estudiante.genero === 'F' ? 'Femenino' : 'Masculino' }}</td>
+                  <td><span class="badge rounded-pill" [class.text-bg-success]="estudiante.estado === 'EFECTIVO'"
+                    [class.text-bg-secondary]="estudiante.estado !== 'EFECTIVO'">{{ estudiante.estado }}</span></td>
+                  <td class="text-end text-nowrap">
+                    <button class="btn btn-sm btn-outline-secondary me-1" title="Editar" (click)="editar(estudiante)"><i class="bi bi-pencil"></i></button>
+                    @if (estudiante.estado === 'EFECTIVO') {
+                      <button class="btn btn-sm btn-outline-danger" title="Retirar sin borrar" (click)="retirar(estudiante)"><i class="bi bi-person-dash"></i></button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6"><div class="text-center text-body-secondary p-4">
+                  <i class="bi bi-person-plus fs-3 d-block mb-2"></i>
+                  <strong class="d-block text-body"> {{ buscando() ? 'Sin coincidencias' : 'Aún no hay estudiantes' }}</strong>
+                  <small>{{ buscando() ? 'Prueba con otro término.' : 'Añade estudiantes para comenzar el registro.' }}</small>
+                </div></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="text-center text-body-secondary py-5"><i class="bi bi-mortarboard fs-3 d-block mb-2"></i>
+          <strong class="d-block text-body">Selecciona un curso</strong><small>Elige un curso en el menú superior o lateral.</small></div>
+      }
+    </div>
+  </section>
+</section>

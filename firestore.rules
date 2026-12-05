@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function rolAdministrador() {
+      return autenticado() && request.auth.token.rol == 'administrador';
+    }
+
+    function rolMaestro() {
+      return autenticado() && request.auth.token.rol == 'maestro';
+    }
+
+    function miembroDelColegio(colegioId) {
+      return autenticado()
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.colegios is list
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.colegios.hasAny([colegioId]);
+    }
+
+    function cursoExiste(colegioId, cursoId) {
+      return exists(/databases/$(database)/documents/colegios/$(colegioId)/cursos/$(cursoId));
+    }
+
+    function cursoDatos(colegioId, cursoId) {
+      return get(/databases/$(database)/documents/colegios/$(colegioId)/cursos/$(cursoId)).data;
+    }
+
+    function puedeAccederCurso(colegioId, cursoId) {
+      return rolAdministrador()
+        || (rolMaestro()
+          && miembroDelColegio(colegioId)
+          && cursoExiste(colegioId, cursoId)
+          && cursoDatos(colegioId, cursoId).maestroUid == request.auth.uid);
+    }
+
+    function tieneTrimestreAbierto(colegioId, cursoId) {
+      let trimestres = cursoDatos(colegioId, cursoId).trimestres;
+      return trimestres.t1.estado == 'abierto'
+        || trimestres.t2.estado == 'abierto'
+        || trimestres.t3.estado == 'abierto';
+    }
+
+    function trimestreAbierto(colegioId, cursoId, trimestre) {
+      return cursoDatos(colegioId, cursoId).trimestres[trimestre].estado == 'abierto';
+    }
+
+    function trimestreDeAsistencia(id) {
+      return id.matches('^t1_[a-z]+$') ? 't1'
+        : id.matches('^t2_[a-z]+$') ? 't2'
+        : id.matches('^t3_[a-z]+$') ? 't3'
+        : '';
+    }
+
+    function trimestreDeEvaluacion(id) {
+      return id.matches('^.+_t1$') ? 't1'
+        : id.matches('^.+_t2$') ? 't2'
+        : id.matches('^.+_t3$') ? 't3'
+        : '';
+    }
+
+    function colegioValido(datos) {
+      return datos.keys().hasOnly([
+          'nombre', 'sie', 'departamento', 'distrito', 'turno', 'dependencia',
+          'director', 'escudoBase64'
+        ])
+        && datos.nombre is string
+        && datos.nombre.size() > 0
+        && datos.sie is string
+        && (!('escudoBase64' in datos)
+          || (datos.escudoBase64 is string
+            && datos.escudoBase64.size() <= 153600
+            && datos.escudoBase64.matches('^data:image/(png|jpeg|webp);base64,.*$')));
+    }
+
+    function cursoConfigValida(datos) {
+      let dimensiones = datos.config.dimensiones;
+      return dimensiones.ser.max is int
+        && dimensiones.saber.max is int
+        && dimensiones.hacer.max is int
+        && dimensiones.auto.max is int
+        && dimensiones.ser.max > 0
+        && dimensiones.saber.max > 0
+        && dimensiones.hacer.max > 0
+        && dimensiones.auto.max > 0
+        && dimensiones.ser.max + dimensiones.saber.max
+          + dimensiones.hacer.max + dimensiones.auto.max == 100
+        && datos.config.notaMinima is int
+        && datos.config.notaMinima >= 1
+        && datos.config.notaMinima <= 100
+        && datos.config.areas is list
+        && datos.config.meses is list;
+    }
+
+    function estudianteValido(datos) {
+      return datos.keys().hasOnly([
+          'nro', 'apellidos', 'nombres', 'rude', 'ci', 'fechaNac', 'genero',
+          'procedencia', 'apoderado', 'domicilio', 'estado'
+        ])
+        && datos.nro is int
+        && datos.apellidos is string
+        && datos.nombres is string
+        && datos.rude is string
+        && datos.ci is string
+        && datos.genero in ['M', 'F']
+        && datos.estado in [
+          'EFECTIVO', 'NO INCORPORADO', 'RETIRADO ABANDONO', 'RETIRADO TRASLADO'
+        ]
+        && datos.apoderado is map
+        && datos.apoderado.keys().hasOnly(['nombre', 'celular'])
+        && datos.apoderado.nombre is string
+        && datos.apoderado.celular is string;
+    }
+
+    match /usuarios/{uid} {
+      allow get: if autenticado() && (request.auth.uid == uid || rolAdministrador());
+      allow list: if rolAdministrador();
+      allow create, update, delete: if rolAdministrador();
+    }
+
+    // Consultas de grupo de colección (collectionGroup) sobre cursos.
+    // La regla anidada no basta para listar cursos de todos los colegios.
+    match /{ruta=**}/cursos/{cursoId} {
+      allow list: if rolAdministrador()
+        || (rolMaestro()
+          && resource.data.maestroUid == request.auth.uid
+          && resource.data.archivado == false);
+    }
+
+    match /colegios/{colegioId} {
+      allow get, list: if rolAdministrador() || miembroDelColegio(colegioId);
+      allow create: if rolAdministrador() && colegioValido(request.resource.data);
+      allow update: if rolAdministrador() && colegioValido(request.resource.data);
+      allow delete: if rolAdministrador();
+
+      match /cursos/{cursoId} {
+        allow get, list: if puedeAccederCurso(colegioId, cursoId)
+          && (rolAdministrador() || resource.data.archivado == false);
+        allow create: if rolAdministrador() && cursoConfigValida(request.resource.data);
+        allow update: if rolAdministrador() && cursoConfigValida(request.resource.data);
+        allow delete: if rolAdministrador();
+
+        match /estudiantes/{estudianteId} {
+          allow read: if puedeAccederCurso(colegioId, cursoId);
+          allow create: if rolAdministrador()
+            || (puedeAccederCurso(colegioId, cursoId)
+              && tieneTrimestreAbierto(colegioId, cursoId)
+              && estudianteValido(request.resource.data));
+          allow update: if rolAdministrador()
+            || (puedeAccederCurso(colegioId, cursoId)
+              && tieneTrimestreAbierto(colegioId, cursoId)
+              && estudianteValido(request.resource.data));
+          allow delete: if rolAdministrador();
+        }
+
+        match /asistencia/{asistenciaId} {
+          allow read: if puedeAccederCurso(colegioId, cursoId);
+          allow create, update: if rolAdministrador()
+            || (rolMaestro()
+              && puedeAccederCurso(colegioId, cursoId)
+              && trimestreDeAsistencia(asistenciaId) in ['t1', 't2', 't3']
+              && trimestreAbierto(colegioId, cursoId, trimestreDeAsistencia(asistenciaId))
+              && request.resource.data.trimestre == trimestreDeAsistencia(asistenciaId));
+          allow delete: if rolAdministrador()
+            || (rolMaestro()
+              && puedeAccederCurso(colegioId, cursoId)
+              && trimestreDeAsistencia(asistenciaId) in ['t1', 't2', 't3']
+              && trimestreAbierto(colegioId, cursoId, trimestreDeAsistencia(asistenciaId)));
+
+          match /auditoria/{auditId} {
+            allow read: if puedeAccederCurso(colegioId, cursoId);
+            allow write: if false;
+          }
+        }
+
+        match /evaluaciones/{evaluacionId} {
+          allow read: if puedeAccederCurso(colegioId, cursoId);
+          allow write: if rolAdministrador()
+            && trimestreDeEvaluacion(evaluacionId) in ['t1', 't2', 't3']
+            && request.resource.data.trimestre == trimestreDeEvaluacion(evaluacionId);
+
+          match /auditoria/{auditId} {
+            allow read: if puedeAccederCurso(colegioId, cursoId);
+            allow write: if false;
+          }
+        }
+
+        match /auditoria/{auditId} {
+          allow read: if puedeAccederCurso(colegioId, cursoId);
+          allow write: if rolAdministrador();
+        }
+
+        match /{subcoleccion}/{documentoId} {
+          allow read: if puedeAccederCurso(colegioId, cursoId);
+          allow write: if rolAdministrador();
+        }
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

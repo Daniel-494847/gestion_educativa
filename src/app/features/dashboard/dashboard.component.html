@@ -1,0 +1,85 @@
+<section class="container-fluid p-0">
+  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+    <div>
+      <p class="small text-uppercase text-success fw-semibold mb-1">GESTIÓN 2026</p>
+      <h1 class="h3 fw-bold mb-1">Panel de seguimiento</h1>
+      <p class="text-body-secondary mb-0">Resumen académico del curso y accesos rápidos.</p>
+    </div>
+    <a class="btn btn-primary" routerLink="/estudiantes"><i class="bi bi-person-plus me-2"></i>Nuevo estudiante</a>
+  </div>
+
+  @if (error()) { <div class="alert alert-warning">{{ error() }}</div> }
+  @if (cursoActual.curso(); as curso) {
+    <div class="row g-3 mb-3">
+      <div class="col-12 col-sm-6 col-xl-3"><article class="card shadow-sm h-100"><div class="card-body">
+        <div class="d-inline-flex rounded-3 bg-primary-subtle text-primary p-2 mb-3"><i class="bi bi-people"></i></div>
+        <p class="small text-body-secondary mb-1">Estudiantes efectivos</p><strong class="fs-3">{{ activos() }}</strong>
+        <small class="d-block text-body-secondary">de {{ estudiantes().length }} inscritos</small>
+      </div></article></div>
+      <div class="col-12 col-sm-6 col-xl-3"><article class="card shadow-sm h-100"><div class="card-body">
+        <div class="d-inline-flex rounded-3 bg-success-subtle text-success p-2 mb-3"><i class="bi bi-journal-check"></i></div>
+        <p class="small text-body-secondary mb-1">Áreas curriculares</p><strong class="fs-3">{{ curso.config.areas.length }}</strong>
+        <small class="d-block text-body-secondary">configuradas para el curso</small>
+      </div></article></div>
+      <div class="col-12 col-sm-6 col-xl-3"><article class="card shadow-sm h-100"><div class="card-body">
+        <div class="d-inline-flex rounded-3 bg-warning-subtle text-warning-emphasis p-2 mb-3"><i class="bi bi-calendar3"></i></div>
+        <p class="small text-body-secondary mb-1">Meses de asistencia</p><strong class="fs-3">{{ curso.config.meses.length }}</strong>
+        <small class="d-block text-body-secondary">en la gestión escolar</small>
+      </div></article></div>
+      <div class="col-12 col-sm-6 col-xl-3"><article class="card shadow-sm h-100"><div class="card-body">
+        <div class="d-inline-flex rounded-3 bg-info-subtle text-info-emphasis p-2 mb-3"><i class="bi bi-check2-circle"></i></div>
+        <p class="small text-body-secondary mb-1">Nota mínima</p><strong class="fs-3">{{ curso.config.notaMinima }}</strong>
+        <small class="d-block text-body-secondary">para aprobar cada área</small>
+      </div></article></div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-12 col-xl-6">
+        <section class="card shadow-sm h-100"><div class="card-body">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div><h2 class="h6 fw-bold mb-1">Estado de trimestres</h2>
+              <p class="small text-body-secondary mb-0">El bloqueo protege notas y registros de asistencia.</p></div>
+            <i class="bi bi-lock text-body-secondary"></i>
+          </div>
+          @for (trimestre of trimestres; track trimestre; let i = $index) {
+            <div class="d-flex align-items-center gap-3 border-top py-3">
+              <span class="badge rounded-pill text-bg-light">{{ i + 1 }}</span>
+              <span class="flex-grow-1 fw-semibold">{{ i + 1 }}.º trimestre</span>
+              @if (estadoTrimestre(curso, trimestre) === 'bloqueado') {
+                <span class="badge text-bg-warning"><i class="bi bi-lock-fill me-1"></i>Bloqueado</span>
+              } @else {
+                <span class="badge text-bg-success"><i class="bi bi-unlock me-1"></i>Abierto</span>
+              }
+            </div>
+          }
+        </div></section>
+      </div>
+
+      <div class="col-12 col-xl-6">
+        <section class="card shadow-sm h-100"><div class="card-body">
+          <h2 class="h6 fw-bold mb-1">Accesos rápidos</h2><p class="small text-body-secondary mb-3">Continúa con tus registros.</p>
+          <div class="list-group list-group-flush">
+            <a class="list-group-item list-group-item-action d-flex align-items-center gap-3 px-0" routerLink="/asistencia">
+              <i class="bi bi-calendar-check fs-5 text-primary"></i><span class="flex-grow-1"><strong class="d-block small">Tomar asistencia</strong><small class="text-body-secondary">Presentes, atrasos y faltas</small></span><i class="bi bi-chevron-right"></i>
+            </a>
+            <a class="list-group-item list-group-item-action d-flex align-items-center gap-3 px-0" routerLink="/evaluacion">
+              <i class="bi bi-pencil-square fs-5 text-primary"></i><span class="flex-grow-1"><strong class="d-block small">Registrar evaluación</strong><small class="text-body-secondary">Notas por área y trimestre</small></span><i class="bi bi-chevron-right"></i>
+            </a>
+            <a class="list-group-item list-group-item-action d-flex align-items-center gap-3 px-0" routerLink="/informes">
+              <i class="bi bi-printer fs-5 text-primary"></i><span class="flex-grow-1"><strong class="d-block small">Ver centralizadores</strong><small class="text-body-secondary">Consultar e imprimir reportes</small></span><i class="bi bi-chevron-right"></i>
+            </a>
+          </div>
+        </div></section>
+      </div>
+    </div>
+    <div class="alert alert-info mt-3 mb-0"><i class="bi bi-info-circle-fill me-2"></i>
+      Los promedios se calculan automáticamente con los criterios y notas registrados.
+    </div>
+  } @else {
+    <div class="card text-center shadow-sm"><div class="card-body py-5">
+      <i class="bi bi-inbox display-5 text-body-secondary"></i>
+      <h2 class="h5 mt-3">No hay cursos disponibles</h2>
+      <p class="text-body-secondary mb-0">Solicita al administrador que asigne un curso a tu cuenta para comenzar.</p>
+    </div></div>
+  }
+</section>
