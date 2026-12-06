@@ -1,0 +1,1 @@
+import{Jt as xM,M as Ln,Qt as ye,f as Be}from"./main-3FX3IKAQ.js";function w(t){t||(t=Be(Ln));let i=new ye(e=>{if(t.destroyed){e.next();return}return t.onDestroy(e.next.bind(e))});return e=>e.pipe(xM(i))}export{w as t};

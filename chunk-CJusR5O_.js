@@ -1,0 +1,1 @@
+import{$ as Zd,Ut as un}from"./main-3FX3IKAQ.js";var n=class o{curso=Zd(null);seleccionar(r){this.curso.set(r)}static ɵfac=function(a){return new(a||o)};static ɵprov=un({token:o,factory:o.ɵfac,providedIn:`root`})};export{n as t};
