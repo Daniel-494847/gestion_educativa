@@ -1,1 +1,0 @@
-import{D as Kd,J as an}from"./main-CDNBI4QA.js";var n=class o{curso=Kd(null);seleccionar(r){this.curso.set(r)}static ɵfac=function(a){return new(a||o)};static ɵprov=an({token:o,factory:o.ɵfac,providedIn:`root`})};export{n as t};
