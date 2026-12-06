@@ -1,0 +1,1 @@
+import{Yt as ye,j as Mn,m as Be,ut as gM}from"./main-CDNBI4QA.js";function w(t){t||(t=Be(Mn));let i=new ye(e=>{if(t.destroyed){e.next();return}return t.onDestroy(e.next.bind(e))});return e=>e.pipe(gM(i))}export{w as t};
