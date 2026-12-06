@@ -205,6 +205,12 @@ export class DocentesComponent {
   private mensajeError(error: unknown, editando: boolean): string {
     const codigo = (error as { code?: string })?.code ?? '';
     const mensaje = (error as { message?: string })?.message ?? '';
+    if (codigo.includes('functions/not-found') || codigo.includes('functions/unimplemented')) {
+      return 'La función del servidor no está disponible. Debe desplegar Cloud Functions (firebase deploy --only functions).';
+    }
+    if (codigo.includes('functions/unavailable') || codigo.includes('functions/internal')) {
+      return 'El servidor no respondió correctamente. Verifica que Cloud Functions esté desplegado y vuelve a intentar.';
+    }
     if (codigo.includes('email-already-exists') || codigo.includes('already-exists')) {
       return 'Ya existe una cuenta con ese correo.';
     }
@@ -219,9 +225,9 @@ export class DocentesComponent {
       return 'Tu sesión expiró. Vuelve a iniciar sesión.';
     }
     if (codigo.includes('not-found')) {
-      return 'No se encontró la cuenta del docente en Authentication.';
+      return 'No se encontró la cuenta del docente.';
     }
-    if (mensaje.includes('correo') || mensaje.includes('contraseña')) {
+    if (mensaje && !mensaje.startsWith('No se pudo')) {
       return mensaje;
     }
     return editando
