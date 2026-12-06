@@ -22,13 +22,23 @@ export class DocentesComponent {
   readonly cursos = signal<Curso[]>([]);
   readonly seleccionados = signal<string[]>([]);
   readonly cargando = signal(false);
+  readonly guardandoAcceso = signal(false);
   readonly error = signal('');
   readonly aviso = signal('');
   readonly guardado = signal<{ uid: string; nombre: string; correo: string } | null>(null);
+  readonly editandoUid = signal<string | null>(null);
+  readonly mostrarClave = signal(false);
+  readonly mostrarClaveAcceso = signal(false);
+
   readonly formulario = this.formBuilder.nonNullable.group({
-    uid: ['', [Validators.required, Validators.maxLength(128)]],
     nombre: ['', [Validators.required, Validators.maxLength(120)]],
     correo: ['', [Validators.required, Validators.email, Validators.maxLength(160)]],
+    clave: ['', [Validators.maxLength(128)]],
+  });
+
+  readonly accesoForm = this.formBuilder.nonNullable.group({
+    correoAcceso: ['', [Validators.email, Validators.maxLength(160)]],
+    claveAcceso: ['', [Validators.maxLength(128)]],
   });
 
   constructor() {
@@ -78,6 +88,29 @@ export class DocentesComponent {
     this.error.set('');
   }
 
+  editar(docente: UsuarioDocente): void {
+    this.editandoUid.set(docente.uid);
+    this.formulario.reset({
+      nombre: docente.nombre,
+      correo: docente.correo,
+      clave: '',
+    });
+    this.accesoForm.reset({ correoAcceso: docente.correo, claveAcceso: '' });
+    this.seleccionados.set([...(docente.colegios ?? [])]);
+    this.error.set('');
+    this.aviso.set('');
+    this.guardado.set(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  cancelarEdicion(): void {
+    this.editandoUid.set(null);
+    this.formulario.reset({ nombre: '', correo: '', clave: '' });
+    this.accesoForm.reset({ correoAcceso: '', claveAcceso: '' });
+    this.seleccionados.set([]);
+    this.error.set('');
+  }
+
   async guardar(): Promise<void> {
     if (this.formulario.invalid || this.cargando()) return;
     const colegios = this.seleccionados();
@@ -85,31 +118,115 @@ export class DocentesComponent {
       this.error.set('Selecciona al menos un colegio para el docente.');
       return;
     }
+    const valor = this.formulario.getRawValue();
+    const nombre = valor.nombre.trim();
+    const correo = valor.correo.trim().toLocaleLowerCase('es');
+    const clave = valor.clave;
+
+    const uidEditando = this.editandoUid();
+    if (!uidEditando && clave.trim().length < 8) {
+      this.error.set('La contraseña temporal debe tener al menos 8 caracteres.');
+      return;
+    }
+
     this.cargando.set(true);
     this.error.set('');
     this.aviso.set('');
     this.guardado.set(null);
-    const valor = this.formulario.getRawValue();
-    const uid = valor.uid.trim();
-    const perfil = {
-      nombre: valor.nombre.trim(),
-      correo: valor.correo.trim().toLocaleLowerCase('es'),
-      rol: 'maestro' as const,
-      colegios,
-    };
     try {
-      await this.datos.guardarPerfilDocente(uid, perfil);
-      this.guardado.set({ uid, nombre: perfil.nombre, correo: perfil.correo });
-      this.aviso.set(
-        'El perfil del docente se guardó correctamente. La cuenta Auth debe existir y tener el claim rol="maestro".',
-      );
-      this.formulario.reset({ uid: '', nombre: '', correo: '' });
+      if (uidEditando) {
+        const perfil = { nombre, correo, rol: 'maestro' as const, colegios };
+        await this.datos.guardarPerfilDocente(uidEditando, perfil);
+        this.guardado.set({ uid: uidEditando, nombre, correo });
+        this.aviso.set('Perfil del docente actualizado.');
+        this.editandoUid.set(null);
+        this.accesoForm.reset({ correoAcceso: '', claveAcceso: '' });
+      } else {
+        const resultado = await this.datos.crearDocente({ nombre, correo, clave, colegios });
+        this.guardado.set({ uid: resultado.uid, nombre, correo });
+        this.aviso.set('Docente creado correctamente. Ya puede iniciar sesión con el correo y la contraseña temporal asignada.');
+      }
+      this.formulario.reset({ nombre: '', correo: '', clave: '' });
       this.seleccionados.set([]);
-    } catch {
-      this.error.set('No se pudo guardar el perfil del docente. Verifica el UID, la conexión y los permisos.');
+    } catch (error) {
+      this.error.set(this.mensajeError(error, !!uidEditando));
     } finally {
       this.cargando.set(false);
     }
+  }
+
+  async actualizarAcceso(): Promise<void> {
+    const uid = this.editandoUid();
+    if (!uid || this.guardandoAcceso()) return;
+    const valor = this.accesoForm.getRawValue();
+    const correo = valor.correoAcceso.trim().toLocaleLowerCase('es');
+    const clave = valor.claveAcceso;
+
+    if (!correo && !clave.trim()) {
+      this.error.set('Ingresa un nuevo correo o una nueva contraseña para actualizar el acceso.');
+      return;
+    }
+    if (correo && this.accesoForm.controls.correoAcceso.invalid) {
+      this.error.set('El correo de acceso no es válido.');
+      return;
+    }
+    if (clave && clave.trim().length < 8) {
+      this.error.set('La nueva contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+
+    this.guardandoAcceso.set(true);
+    this.error.set('');
+    this.aviso.set('');
+    try {
+      await this.datos.actualizarAccesoDocente({
+        uid,
+        ...(correo ? { correo } : {}),
+        ...(clave.trim() ? { clave } : {}),
+      });
+      if (correo) {
+        this.formulario.controls.correo.setValue(correo);
+      }
+      this.accesoForm.controls.claveAcceso.setValue('');
+      this.aviso.set(
+        correo && clave.trim()
+          ? 'Correo de acceso y contraseña actualizados correctamente.'
+          : correo
+            ? 'Correo de acceso actualizado correctamente.'
+            : 'Contraseña actualizada correctamente.',
+      );
+    } catch (error) {
+      this.error.set(this.mensajeError(error, true));
+    } finally {
+      this.guardandoAcceso.set(false);
+    }
+  }
+
+  private mensajeError(error: unknown, editando: boolean): string {
+    const codigo = (error as { code?: string })?.code ?? '';
+    const mensaje = (error as { message?: string })?.message ?? '';
+    if (codigo.includes('email-already-exists') || codigo.includes('already-exists')) {
+      return 'Ya existe una cuenta con ese correo.';
+    }
+    if (codigo.includes('invalid-email')) return 'El correo no es válido.';
+    if (codigo.includes('weak-password') || codigo.includes('invalid-password')) {
+      return 'La contraseña no cumple los requisitos (mínimo 8 caracteres).';
+    }
+    if (codigo.includes('permission-denied')) {
+      return 'No tienes permisos para realizar esta acción.';
+    }
+    if (codigo.includes('unauthenticated')) {
+      return 'Tu sesión expiró. Vuelve a iniciar sesión.';
+    }
+    if (codigo.includes('not-found')) {
+      return 'No se encontró la cuenta del docente en Authentication.';
+    }
+    if (mensaje.includes('correo') || mensaje.includes('contraseña')) {
+      return mensaje;
+    }
+    return editando
+      ? 'No se pudo completar la acción. Verifica la conexión y los permisos.'
+      : 'No se pudo crear el docente. Verifica los datos, la conexión y que tengas permisos de administrador.';
   }
 
   cursosDe(uid: string): Curso[] {

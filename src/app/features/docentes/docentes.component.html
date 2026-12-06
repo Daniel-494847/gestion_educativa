@@ -3,7 +3,7 @@
     <p class="small text-uppercase text-success fw-semibold mb-1">ADMINISTRACIÓN DEL SISTEMA</p>
     <h1 class="h3 fw-bold mb-1">Docentes</h1>
     <p class="text-body-secondary mb-0">
-      Registra el perfil del docente y asigna los colegios permitidos. La cuenta de acceso se crea por script local o en Firebase Console.
+      Crea y administra las cuentas de docentes desde aquí, sin ingresar a Firebase Console ni a la base de datos.
     </p>
   </div>
 
@@ -21,10 +21,9 @@
   @if (guardado(); as cuenta) {
     <div class="alert alert-success">
       <h2 class="h6 fw-bold mb-2">
-        <i class="bi bi-person-check-fill me-2"></i>Perfil de docente guardado
+        <i class="bi bi-person-check-fill me-2"></i>Guardado correctamente
       </h2>
-      <p class="small mb-2"><strong>{{ cuenta.nombre }}</strong> · {{ cuenta.correo }}</p>
-      <p class="small mb-0"><span class="fw-semibold">UID:</span> <code>{{ cuenta.uid }}</code></p>
+      <p class="small mb-0"><strong>{{ cuenta.nombre }}</strong> · {{ cuenta.correo }}</p>
     </div>
   }
 
@@ -34,24 +33,27 @@
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-start mb-3">
             <div>
-              <h2 class="h5 fw-bold mb-1">Registrar perfil docente</h2>
+              <h2 class="h5 fw-bold mb-1">{{ editandoUid() ? 'Editar docente' : 'Crear cuenta de docente' }}</h2>
               <p class="small text-body-secondary mb-0">
-                Guarda el perfil en Firestore para un UID de Firebase Authentication ya existente.
+                {{ editandoUid()
+                  ? 'Actualiza el nombre, correo de contacto y colegios asignados.'
+                  : 'Se creará la cuenta de acceso y el perfil automáticamente.' }}
               </p>
             </div>
-            <i class="bi bi-person-plus text-primary fs-5"></i>
+            <i class="bi {{ editandoUid() ? 'bi-pencil-square' : 'bi-person-plus' }} text-primary fs-5"></i>
           </div>
 
-          <div class="alert alert-info small">
-            <strong>Antes de guardar:</strong> crea la cuenta del docente en Firebase Authentication y asígnale la custom claim <code>rol: "maestro"</code> (con el script local o desde consola/admin SDK). Luego pega aquí su UID.
-          </div>
+          @if (!editandoUid()) {
+            <div class="alert alert-info small">
+              <strong>Automático:</strong> al guardar se crea la cuenta en Firebase Authentication, se asigna el rol <code>maestro</code> y se guarda el perfil. No necesitas entrar a la base de datos.
+            </div>
+          } @else {
+            <div class="alert alert-warning small">
+              <strong>Edición:</strong> aquí puedes cambiar nombre, correo de contacto y colegios. La contraseña de acceso no se cambia desde este formulario.
+            </div>
+          }
 
           <form [formGroup]="formulario" (ngSubmit)="guardar()" class="vstack gap-3">
-            <div>
-              <label for="docente-uid" class="form-label">UID de Firebase *</label>
-              <input id="docente-uid" class="form-control" formControlName="uid" placeholder="UID del usuario en Authentication" />
-              <div class="form-text">Cópialo desde Firebase Console &gt; Authentication.</div>
-            </div>
             <div>
               <label for="docente-nombre" class="form-label">Nombre completo *</label>
               <input id="docente-nombre" class="form-control" formControlName="nombre" autocomplete="name" placeholder="Ana Pérez" />
@@ -59,7 +61,25 @@
             <div>
               <label for="docente-correo" class="form-label">Correo de acceso *</label>
               <input id="docente-correo" type="email" class="form-control" formControlName="correo" autocomplete="email" placeholder="docente@colegio.edu.bo" />
+              @if (editandoUid()) {
+                <div class="form-text">Este correo actualiza el perfil. Si necesitas cambiar el correo de inicio de sesión, hazlo desde Firebase Auth.</div>
+              }
             </div>
+
+            @if (!editandoUid()) {
+              <div>
+                <label for="docente-clave" class="form-label">Contraseña temporal *</label>
+                <div class="input-group">
+                  <input id="docente-clave" [type]="mostrarClave() ? 'text' : 'password'" class="form-control"
+                    formControlName="clave" autocomplete="new-password" placeholder="Mínimo 8 caracteres" />
+                  <button class="btn btn-outline-secondary" type="button" (click)="mostrarClave.set(!mostrarClave())"
+                    [attr.aria-label]="mostrarClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+                    <i class="bi" [class.bi-eye]="!mostrarClave()" [class.bi-eye-slash]="mostrarClave()"></i>
+                  </button>
+                </div>
+                <div class="form-text">El docente podrá cambiarla luego con "Olvidé mi contraseña".</div>
+              </div>
+            }
 
             <div>
               <span class="form-label d-block">Colegios permitidos *</span>
@@ -83,10 +103,18 @@
               }
             </div>
 
-            <button class="btn btn-primary" type="submit" [disabled]="formulario.invalid || cargando() || !colegios().length">
-              @if (cargando()) { <span class="spinner-border spinner-border-sm me-2"></span>Guardando… }
-              @else { <i class="bi bi-person-plus me-1"></i>Guardar perfil docente }
-            </button>
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary" type="submit" [disabled]="formulario.invalid || cargando() || !colegios().length">
+                @if (cargando()) { <span class="spinner-border spinner-border-sm me-2"></span>{{ editandoUid() ? 'Guardando…' : 'Creando…' }} }
+                @else if (editandoUid()) { <i class="bi bi-save me-1"></i>Guardar cambios }
+                @else { <i class="bi bi-person-plus me-1"></i>Crear docente }
+              </button>
+              @if (editandoUid()) {
+                <button class="btn btn-outline-secondary" type="button" (click)="cancelarEdicion()" [disabled]="cargando()">
+                  Cancelar
+                </button>
+              }
+            </div>
           </form>
         </div>
       </section>
@@ -111,11 +139,16 @@
                     <div class="min-w-0">
                       <strong class="d-block text-truncate">{{ docente.nombre }}</strong>
                       <a class="small d-block text-break text-decoration-none" [href]="'mailto:' + docente.correo">{{ docente.correo }}</a>
-                      <code class="small text-body-secondary d-block text-break">{{ docente.uid }}</code>
                     </div>
-                    <span class="badge rounded-pill text-bg-light border text-dark text-nowrap">
-                      {{ cursosDe(docente.uid).length }} curso{{ cursosDe(docente.uid).length === 1 ? '' : 's' }}
-                    </span>
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="badge rounded-pill text-bg-light border text-dark text-nowrap">
+                        {{ cursosDe(docente.uid).length }} curso{{ cursosDe(docente.uid).length === 1 ? '' : 's' }}
+                      </span>
+                      <button class="btn btn-sm btn-outline-primary" type="button" (click)="editar(docente)" [disabled]="cargando()">
+                        <i class="bi bi-pencil"></i>
+                        <span class="d-none d-sm-inline ms-1">Editar</span>
+                      </button>
+                    </div>
                   </div>
 
                   @if (docente.colegios?.length) {
@@ -144,7 +177,7 @@
             <div class="text-center text-body-secondary py-5">
               <i class="bi bi-people display-6 d-block mb-3"></i>
               <h3 class="h6 fw-bold text-body">Aún no hay docentes</h3>
-              <p class="small mb-0">Registra el primer perfil con el formulario.</p>
+              <p class="small mb-0">Crea la primera cuenta con el formulario.</p>
             </div>
           }
         </div>

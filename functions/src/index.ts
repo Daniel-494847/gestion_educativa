@@ -473,7 +473,7 @@ function validarColegiosDocente(valor: unknown): string[] {
 }
 
 export const crearDocente = onCall<CrearDocenteData>(
-  { enforceAppCheck: true },
+  { enforceAppCheck: false },
   async (solicitud) => {
     const auth = solicitud.auth;
     if (!auth || auth.token['rol'] !== 'administrador') {
@@ -542,6 +542,75 @@ export const crearDocente = onCall<CrearDocenteData>(
         default:
           console.error('Error al crear docente', error);
           throw new HttpsError('internal', 'No se pudo crear la cuenta del docente.');
+      }
+    }
+  },
+);
+
+interface ActualizarAccesoDocenteData {
+  uid: string;
+  correo?: string;
+  clave?: string;
+}
+
+export const actualizarAccesoDocente = onCall<ActualizarAccesoDocenteData>(
+  { enforceAppCheck: false },
+  async (solicitud) => {
+    const auth = solicitud.auth;
+    if (!auth || auth.token['rol'] !== 'administrador') {
+      throw new HttpsError('permission-denied', 'Solo un administrador puede actualizar el acceso.');
+    }
+
+    const datos = solicitud.data as Partial<ActualizarAccesoDocenteData> | null;
+    const uid = typeof datos?.uid === 'string' ? datos.uid.trim() : '';
+    const correo = typeof datos?.correo === 'string' ? datos.correo.trim().toLowerCase() : '';
+    const clave = typeof datos?.clave === 'string' ? datos.clave : '';
+
+    if (!textoId(uid)) {
+      throw new HttpsError('invalid-argument', 'El UID del docente no es válido.');
+    }
+    if (!correo && !clave) {
+      throw new HttpsError('invalid-argument', 'Debes indicar un nuevo correo o una nueva contraseña.');
+    }
+    if (correo && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) || correo.length > 160)) {
+      throw new HttpsError('invalid-argument', 'El correo no es válido.');
+    }
+    if (clave && (clave.length < 8 || clave.length > 128)) {
+      throw new HttpsError('invalid-argument', 'La contraseña debe tener entre 8 y 128 caracteres.');
+    }
+
+    const perfilRef = db.doc(`usuarios/${uid}`);
+    const perfilSnap = await perfilRef.get();
+    if (!perfilSnap.exists || perfilSnap.data()?.['rol'] !== 'maestro') {
+      throw new HttpsError('not-found', 'No se encontró un docente con ese UID.');
+    }
+
+    const authAdmin = getAuth();
+    try {
+      const cambios: { email?: string; password?: string } = {};
+      if (correo) cambios.email = correo;
+      if (clave) cambios.password = clave;
+      await authAdmin.updateUser(uid, cambios);
+      if (correo) {
+        await perfilRef.set({ correo }, { merge: true });
+      }
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      const codigo = (error as { code?: string }).code ?? '';
+      switch (codigo) {
+        case 'auth/email-already-exists':
+          throw new HttpsError('already-exists', 'Ya existe una cuenta con ese correo.');
+        case 'auth/invalid-email':
+          throw new HttpsError('invalid-argument', 'El correo no es válido.');
+        case 'auth/invalid-password':
+        case 'auth/weak-password':
+          throw new HttpsError('invalid-argument', 'La contraseña no cumple los requisitos.');
+        case 'auth/user-not-found':
+          throw new HttpsError('not-found', 'No se encontró la cuenta de autenticación del docente.');
+        default:
+          console.error('Error al actualizar acceso docente', error);
+          throw new HttpsError('internal', 'No se pudo actualizar el acceso del docente.');
       }
     }
   },

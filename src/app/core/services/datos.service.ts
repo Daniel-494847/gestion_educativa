@@ -15,6 +15,7 @@ import {
   DocumentData,
   writeBatch,
 } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import { Observable } from 'rxjs';
 import {
   Colegio,
@@ -263,6 +264,32 @@ export class DatosService {
       },
       { merge: true },
     );
+  }
+
+  async crearDocente(datos: {
+    nombre: string;
+    correo: string;
+    clave: string;
+    colegios: string[];
+  }): Promise<{ uid: string }> {
+    const crear = httpsCallable<typeof datos, { uid: string }>(
+      this.firebase.functions,
+      'crearDocente',
+    );
+    const resultado = await crear(datos);
+    return resultado.data;
+  }
+
+  async actualizarAccesoDocente(datos: {
+    uid: string;
+    correo?: string;
+    clave?: string;
+  }): Promise<void> {
+    const actualizar = httpsCallable<typeof datos, { ok: boolean }>(
+      this.firebase.functions,
+      'actualizarAccesoDocente',
+    );
+    await actualizar(datos);
   }
 
   async guardarPerfilDocente(
