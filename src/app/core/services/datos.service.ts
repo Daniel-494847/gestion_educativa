@@ -24,7 +24,9 @@ import {
   DocumentData,
   writeBatch,
 } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import { Observable } from 'rxjs';
+import { slug } from '../utils/slug.util';
 import { environment } from '../../../environments/environment';
 import {
   Colegio,
@@ -264,7 +266,7 @@ export class DatosService {
     criterios: RegistroEvaluacion['criterios'];
     notas: Record<string, unknown>;
   }): Promise<void> {
-    const id = `${this.slug(datos.area)}_${datos.trimestre}`;
+    const id = `${slug(datos.area)}_${datos.trimestre}`;
     await setDoc(
       doc(this.firebase.db, 'colegios', datos.colegioId, 'cursos', datos.cursoId, 'evaluaciones', id),
       {
@@ -337,6 +339,11 @@ export class DatosService {
     await setDoc(doc(this.firebase.db, 'usuarios', uid), perfil, { merge: true });
   }
 
+  async eliminarDocente(uid: string): Promise<void> {
+    const llamada = httpsCallable(this.firebase.functions, 'eliminarDocente');
+    await llamada({ uid });
+  }
+
   async guardarAsistencia(datos: {
     colegioId: string;
     cursoId: string;
@@ -357,16 +364,6 @@ export class DatosService {
       },
     );
   }
-
-  private slug(valor: string): string {
-    return valor
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('es')
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_|_$/g, '');
-  }
-
   observarDocumento<T extends DocumentData>(path: string[]): Observable<T | null> {
     const referencia = doc(this.firebase.db, path.join('/'));
     return new Observable((observer) => {

@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CursoActualService } from '../../core/services/curso-actual.service';
 import { DatosService } from '../../core/services/datos.service';
+import { NotificacionService } from '../../core/services/notificacion.service';
 import { EstadoEstudiante, Estudiante } from '../../models/academico.model';
 
 interface FilaImportacion {
@@ -22,6 +23,7 @@ export class EstudiantesComponent {
   private readonly datos = inject(DatosService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly notificacion = inject(NotificacionService);
   readonly cursoActual = inject(CursoActualService);
   readonly estudiantes = signal<Estudiante[]>([]);
   readonly buscando = signal('');
@@ -194,9 +196,9 @@ export class EstudiantesComponent {
       await this.datos.importarEstudiantes(curso.colegioId, curso.id, nuevos);
       this.mostrarImportacion.set(false);
       this.textoImportacion.set('');
-      this.aviso.set(`Se importaron ${nuevos.length} estudiantes.`);
+      this.notificacion.exito(`Se importaron ${nuevos.length} estudiantes.`);
     } catch {
-      this.error.set('No se pudo importar la lista. No se guardó ningún estudiante.');
+      this.notificacion.error('No se pudo importar la lista. No se guardó ningún estudiante.');
     } finally {
       this.guardando.set(false);
     }
@@ -243,7 +245,7 @@ export class EstudiantesComponent {
           domicilio: valor.domicilio.trim(),
           estado: valor.estado,
         });
-        this.aviso.set('Los datos del estudiante se actualizaron.');
+        this.notificacion.exito('Los datos del estudiante se actualizaron.');
       } else {
         const estudiante = {
           nro: Math.max(0, ...this.estudiantes().map((item) => item.nro)) + 1,
@@ -259,11 +261,11 @@ export class EstudiantesComponent {
           estado: valor.estado,
         };
         await this.datos.agregarEstudiante(curso.colegioId, curso.id, estudiante);
-        this.aviso.set('El estudiante se agregó al curso.');
+        this.notificacion.exito('El estudiante se agregó al curso.');
       }
       this.mostrarFormulario.set(false);
     } catch {
-      this.error.set('No se guardaron los cambios. Verifica tu conexión y los permisos del curso.');
+      this.notificacion.error('No se guardaron los cambios. Verifica tu conexión y los permisos del curso.');
     } finally {
       this.guardando.set(false);
     }
@@ -284,7 +286,7 @@ export class EstudiantesComponent {
           ? 'RETIRADO ABANDONO'
           : 'EFECTIVO';
     if (nuevoEstado === 'EFECTIVO') {
-      this.error.set('Selecciona abandono o traslado para retirar al estudiante.');
+      this.notificacion.advertencia('Selecciona abandono o traslado para retirar al estudiante.');
       return;
     }
     if (!window.confirm(`¿Retirar a ${estudiante.nombres} ${estudiante.apellidos}? No se borrarán sus datos.`)) {
@@ -294,10 +296,9 @@ export class EstudiantesComponent {
       await this.datos.actualizarEstudiante(curso.colegioId, curso.id, estudiante.id, {
         estado: nuevoEstado,
       });
-      this.aviso.set('El estudiante fue retirado. Su historial se conserva.');
-      this.error.set('');
+      this.notificacion.exito('El estudiante fue retirado. Su historial se conserva.');
     } catch {
-      this.error.set('No se pudo retirar al estudiante. Revisa los permisos del curso.');
+      this.notificacion.error('No se pudo retirar al estudiante. Revisa los permisos del curso.');
     }
   }
 

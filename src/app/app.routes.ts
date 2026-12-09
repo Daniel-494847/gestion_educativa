@@ -74,7 +74,6 @@ export const routes: Routes = [
       },
       {
         path: 'configuracion',
-        canActivate: [adminGuard],
         loadComponent: () =>
           import('./features/configuracion/configuracion.component').then(
             (modulo) => modulo.ConfiguracionComponent,

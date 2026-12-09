@@ -34,11 +34,13 @@ const docentesPrueba: UsuarioDocente[] = [
 describe('DocentesComponent', () => {
   let crearDocenteMock: ReturnType<typeof vi.fn>;
   let guardarPerfilDocenteMock: ReturnType<typeof vi.fn>;
+  let eliminarDocenteMock: ReturnType<typeof vi.fn>;
   let enviarRecuperacionMock: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     crearDocenteMock = vi.fn().mockResolvedValue({ uid: 'doc-nuevo' });
     guardarPerfilDocenteMock = vi.fn().mockResolvedValue(undefined);
+    eliminarDocenteMock = vi.fn().mockResolvedValue(undefined);
     enviarRecuperacionMock = vi.fn().mockResolvedValue(undefined);
 
     await TestBed.configureTestingModule({
@@ -53,6 +55,7 @@ describe('DocentesComponent', () => {
             observarCursos: () => of([]),
             crearDocente: crearDocenteMock,
             guardarPerfilDocente: guardarPerfilDocenteMock,
+            eliminarDocente: eliminarDocenteMock,
           },
         },
         {
@@ -154,6 +157,54 @@ describe('DocentesComponent', () => {
 
     expect(enviarRecuperacionMock).toHaveBeenCalledWith('ana@colegio.edu.bo');
     expect(componente.aviso()).toContain('ana@colegio.edu.bo');
+  });
+
+  it('elimina al docente mediante el backend y confirma el borrado completo', async () => {
+    const fixture = TestBed.createComponent(DocentesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const componente = fixture.componentInstance;
+
+    await componente.eliminar(docentesPrueba[0]);
+
+    expect(eliminarDocenteMock).toHaveBeenCalledWith('doc-1');
+    expect(componente.aviso()).toContain('cuenta de acceso');
+    expect(componente.error()).toBe('');
+  });
+
+  it('no confirma el borrado si la Cloud Function de eliminación no está desplegada', async () => {
+    eliminarDocenteMock.mockRejectedValueOnce({ code: 'functions/not-found' });
+    const fixture = TestBed.createComponent(DocentesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const componente = fixture.componentInstance;
+
+    await componente.eliminar(docentesPrueba[0]);
+
+    expect(componente.aviso()).toBe('');
+    expect(componente.error()).toContain('Despliega las Cloud Functions');
+  });
+
+  it('muestra instrucciones útiles si el backend devuelve internal', async () => {
+    eliminarDocenteMock.mockRejectedValueOnce({
+      code: 'functions/internal',
+      message: 'INTERNAL [0]',
+    });
+    const fixture = TestBed.createComponent(DocentesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const componente = fixture.componentInstance;
+
+    await componente.eliminar(docentesPrueba[0]);
+
+    expect(componente.aviso()).toBe('');
+    expect(componente.error()).toContain('registros de Cloud Functions');
   });
 });
 

@@ -615,3 +615,92 @@ export const actualizarAccesoDocente = onCall<ActualizarAccesoDocenteData>(
     }
   },
 );
+
+interface EliminarDocenteData {
+  uid: string;
+}
+
+export const eliminarDocente = onCall<EliminarDocenteData>(
+  { enforceAppCheck: false },
+  async (solicitud) => {
+    const auth = solicitud.auth;
+    if (!auth) {
+      throw new HttpsError('permission-denied', 'Solo un administrador puede eliminar docentes.');
+    }
+
+    const datos = solicitud.data as Partial<EliminarDocenteData> | null;
+    const uid = typeof datos?.uid === 'string' ? datos.uid.trim() : '';
+    if (!textoId(uid)) {
+      throw new HttpsError('invalid-argument', 'El UID del docente no es válido.');
+    }
+
+    const rolClaim = auth.token['rol'];
+    let rolUsuario =
+      rolClaim === 'administrador' || rolClaim === 'maestro' ? rolClaim : null;
+    if (!rolUsuario) {
+      try {
+        const perfilAdmin = await db.doc(`usuarios/${auth.uid}`).get();
+        const rolPerfil = perfilAdmin.data()?.['rol'];
+        rolUsuario =
+          rolPerfil === 'administrador' || rolPerfil === 'maestro' ? rolPerfil : null;
+      } catch (error) {
+        console.error('Error al verificar el perfil del administrador', error);
+        throw new HttpsError('internal', 'No se pudo verificar el permiso de administrador.');
+      }
+    }
+    if (rolUsuario !== 'administrador') {
+      throw new HttpsError('permission-denied', 'Solo un administrador puede eliminar docentes.');
+    }
+
+    const perfilRef = db.doc(`usuarios/${uid}`);
+    let perfilSnap;
+    try {
+      perfilSnap = await perfilRef.get();
+    } catch (error) {
+      console.error('Error al consultar el perfil del docente', error);
+      throw new HttpsError('internal', 'No se pudo consultar el perfil del docente.');
+    }
+    if (!perfilSnap.exists || perfilSnap.data()?.['rol'] !== 'maestro') {
+      throw new HttpsError('not-found', 'No se encontró un docente con ese UID.');
+    }
+
+    let tieneCursosActivos: boolean;
+    try {
+      const cursosAsignados = await db
+        .collectionGroup('cursos')
+        .where('maestroUid', '==', uid)
+        .get();
+      tieneCursosActivos = cursosAsignados.docs.some(
+        (curso) => curso.data()['archivado'] !== true,
+      );
+    } catch (error) {
+      console.error('Error al comprobar los cursos del docente', error);
+      throw new HttpsError('internal', 'No se pudieron comprobar los cursos asignados.');
+    }
+    if (tieneCursosActivos) {
+      throw new HttpsError(
+        'failed-precondition',
+        'El docente tiene cursos activos asignados. Reasigna esos cursos antes de eliminarlo.',
+      );
+    }
+
+    const authAdmin = getAuth();
+    try {
+      await authAdmin.deleteUser(uid);
+    } catch (error) {
+      const codigo = (error as { code?: string }).code ?? '';
+      if (codigo !== 'auth/user-not-found') {
+        console.error('Error al eliminar la cuenta del docente', error);
+        throw new HttpsError('internal', 'No se pudo eliminar la cuenta del docente.');
+      }
+    }
+
+    try {
+      await perfilRef.delete();
+    } catch (error) {
+      console.error('Error al eliminar el perfil del docente en Firestore', error);
+      throw new HttpsError('internal', 'No se pudo eliminar el perfil del docente.');
+    }
+    return { ok: true };
+  },
+);

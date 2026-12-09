@@ -71,6 +71,10 @@ service cloud.firestore {
         : '';
     }
 
+    function actualizacionDocenteValida() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['config', 'trimestres']);
+    }
+
     function colegioValido(datos) {
       return datos.keys().hasOnly([
           'nombre', 'sie', 'departamento', 'distrito', 'turno', 'dependencia',
@@ -170,7 +174,11 @@ service cloud.firestore {
         allow get, list: if puedeAccederCurso(colegioId, cursoId)
           && (rolAdministrador() || resource.data.archivado == false);
         allow create: if rolAdministrador() && cursoConfigValida(request.resource.data);
-        allow update: if rolAdministrador() && cursoConfigValida(request.resource.data);
+        allow update: if (rolAdministrador() && cursoConfigValida(request.resource.data))
+          || (rolMaestro()
+            && puedeAccederCurso(colegioId, cursoId)
+            && actualizacionDocenteValida()
+            && cursoConfigValida(request.resource.data));
         allow delete: if rolAdministrador();
 
         match /estudiantes/{estudianteId} {
@@ -241,7 +249,8 @@ service cloud.firestore {
 
         match /auditoria/{auditId} {
           allow read: if puedeAccederCurso(colegioId, cursoId);
-          allow write: if rolAdministrador();
+          allow write: if rolAdministrador()
+            || (rolMaestro() && puedeAccederCurso(colegioId, cursoId));
         }
       }
     }

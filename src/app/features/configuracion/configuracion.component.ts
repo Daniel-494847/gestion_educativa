@@ -46,6 +46,7 @@ export class ConfiguracionComponent {
   readonly aviso = signal('');
   readonly error = signal('');
   readonly guardando = signal(false);
+  readonly esAdministrador = signal(false);
   readonly trimestres: Trimestre[] = ['t1', 't2', 't3'];
   readonly nombresDimensiones: { id: DimensionNombre; nombre: string }[] = [
     { id: 'ser', nombre: 'SER' },
@@ -85,26 +86,7 @@ export class ConfiguracionComponent {
   ];
 
   constructor() {
-    this.datos
-      .observarColegios()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (colegios) => {
-          this.colegios.set(colegios);
-          if (!this.formularioCurso.controls.colegioId.value && colegios[0]) {
-            this.formularioCurso.controls.colegioId.setValue(colegios[0].id);
-          }
-        },
-        error: () => this.error.set('No se pudieron cargar los colegios.'),
-      });
-    this.datos
-      .observarUsuarios()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (usuarios) =>
-          this.docentes.set(usuarios.filter((usuario) => usuario.rol === 'maestro')),
-        error: () => this.error.set('No se pudo cargar la lista de docentes.'),
-      });
+    void this.cargarRol();
     this.formularioCurso.controls.colegioId.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((colegioId) => {
@@ -128,6 +110,35 @@ export class ConfiguracionComponent {
       this.areas.set([...curso.config.areas]);
       this.meses.set([...curso.config.meses]);
     });
+  }
+
+  private async cargarRol(): Promise<void> {
+    const usuario = await firstValueFrom(this.auth.usuario$);
+    if (!usuario) return;
+    const rol = await this.auth.obtenerRol(usuario);
+    const administrador = rol === 'administrador';
+    this.esAdministrador.set(administrador);
+    if (!administrador) return;
+    this.datos
+      .observarColegios()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (colegios) => {
+          this.colegios.set(colegios);
+          if (!this.formularioCurso.controls.colegioId.value && colegios[0]) {
+            this.formularioCurso.controls.colegioId.setValue(colegios[0].id);
+          }
+        },
+        error: () => this.error.set('No se pudieron cargar los colegios.'),
+      });
+    this.datos
+      .observarUsuarios()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (usuarios) =>
+          this.docentes.set(usuarios.filter((usuario) => usuario.rol === 'maestro')),
+        error: () => this.error.set('No se pudo cargar la lista de docentes.'),
+      });
   }
 
   totalPuntajes(): number {

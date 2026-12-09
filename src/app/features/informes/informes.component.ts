@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { slug } from '../../core/utils/slug.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -130,7 +131,7 @@ export class InformesComponent {
                   'cursos',
                   curso.id,
                   'evaluaciones',
-                  `${this.slug(area)}_${trimestre}`,
+                  `${slug(area)}_${trimestre}`,
                 ]),
               ),
             ),
@@ -586,7 +587,7 @@ export class InformesComponent {
       const estudiante = this.estudianteFicha();
       if (estudiante) partes.push(estudiante.apellidos, estudiante.nombres);
     }
-    const base = this.slug(partes.join(' '));
+    const base = slug(partes.join(' '));
     return `${base || 'informe'}.html`;
   }
 
@@ -627,14 +628,5 @@ export class InformesComponent {
         (evaluacion) => evaluacion.area === area && evaluacion.trimestre === trimestre,
       )?.registro ?? null
     );
-  }
-
-  private slug(area: string): string {
-    return area
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('es')
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_|_$/g, '');
   }
 }

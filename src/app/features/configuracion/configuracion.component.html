@@ -1,10 +1,11 @@
 <section class="container-fluid p-0">
-  <div class="mb-4"><p class="small text-uppercase text-success fw-semibold mb-1">ADMINISTRACIÓN DEL SISTEMA</p>
+  <div class="mb-4"><p class="small text-uppercase text-success fw-semibold mb-1">{{ esAdministrador() ? 'ADMINISTRACIÓN DEL SISTEMA' : 'CONFIGURACIÓN DEL CURSO' }}</p>
     <h1 class="h3 fw-bold mb-1">Configuración</h1>
-    <p class="text-body-secondary mb-0">Colegios, cursos, criterios y cierre de trimestres.</p></div>
+    <p class="text-body-secondary mb-0">{{ esAdministrador() ? 'Colegios, cursos, criterios y cierre de trimestres.' : 'Criterios de evaluación, áreas curriculares y cierre de trimestres.' }}</p></div>
   @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
   @if (aviso()) { <div class="alert alert-success" role="status">{{ aviso() }}</div> }
 
+  @if (esAdministrador()) {
   <div class="row g-3">
     <div class="col-12 col-xl-6">
       <section class="card shadow-sm h-100"><div class="card-body">
@@ -77,6 +78,7 @@
       </div></section>
     </div>
   </div>
+  }
 
   @if (cursoActual.curso(); as curso) {
     <section class="card shadow-sm mt-3"><div class="card-body">

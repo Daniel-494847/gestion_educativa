@@ -1,4 +1,6 @@
 <div class="container-fluid p-0">
+  <app-notificacion-list />
+
   <div class="row g-0 min-vh-100">
     <aside class="col-md-3 col-lg-2 d-none d-md-flex flex-column p-3 text-bg-dark">
       <a
@@ -43,17 +45,16 @@
         <a class="nav-link link-light" routerLink="/perfil" routerLinkActive="active">
           <i class="bi bi-person-badge me-2"></i>Mi perfil
         </a>
-        <div class="small text-uppercase text-white-50 mt-3 mb-1">Registros</div>
+        <div class="small text-uppercase text-white-50 mt-3 mb-1">Menú</div>
         <a class="nav-link link-light" routerLink="/estudiantes" routerLinkActive="active"
-          ><i class="bi bi-people me-2"></i>Estudiantes</a
-        >
-        <a class="nav-link link-light" routerLink="/asistencia" routerLinkActive="active"
-          ><i class="bi bi-calendar-check me-2"></i>Asistencia</a
+          ><i class="bi bi-people me-2"></i>Filiaciones</a
         >
         <a class="nav-link link-light" routerLink="/evaluacion" routerLinkActive="active"
-          ><i class="bi bi-pencil-square me-2"></i>Evaluación</a
+          ><i class="bi bi-pencil-square me-2"></i>Calificaciones</a
         >
-        <div class="small text-uppercase text-white-50 mt-3 mb-1">Informes</div>
+        <a class="nav-link link-light" routerLink="/asistencia" routerLinkActive="active"
+          ><i class="bi bi-calendar-check me-2"></i>Asistencias</a
+        >
         <a class="nav-link link-light" routerLink="/informes" routerLinkActive="active"
           ><i class="bi bi-file-earmark-bar-graph me-2"></i>Centralizadores</a
         >
@@ -63,23 +64,15 @@
           [queryParams]="{ vista: 'resumen' }"
           routerLinkActive="active"
         >
-          <i class="bi bi-person-lines-fill me-2"></i>Resumen por estudiante
+          <i class="bi bi-person-lines-fill me-2"></i>Reportes
         </a>
-        <a
-          class="nav-link link-light"
-          routerLink="/informes"
-          [queryParams]="{ vista: 'estadistica' }"
-          routerLinkActive="active"
+        <a class="nav-link link-light" routerLink="/configuracion" routerLinkActive="active"
+          ><i class="bi bi-sliders me-2"></i>Configuraciones</a
         >
-          <i class="bi bi-pie-chart me-2"></i>Estadística
-        </a>
         @if (rol() === 'administrador') {
           <div class="small text-uppercase text-white-50 mt-3 mb-1">Administración</div>
           <a class="nav-link link-light" routerLink="/docentes" routerLinkActive="active"
             ><i class="bi bi-person-video3 me-2"></i>Docentes</a
-          >
-          <a class="nav-link link-light" routerLink="/configuracion" routerLinkActive="active"
-            ><i class="bi bi-sliders me-2"></i>Configuración</a
           >
         }
       </nav>
@@ -152,18 +145,24 @@
         ></a>
         <a
           class="nav-link link-light text-nowrap"
-          routerLink="/asistencia"
-          routerLinkActive="active"
-          ><i class="bi bi-calendar-check"></i
-        ></a>
-        <a
-          class="nav-link link-light text-nowrap"
           routerLink="/evaluacion"
           routerLinkActive="active"
           ><i class="bi bi-pencil-square"></i
         ></a>
+        <a
+          class="nav-link link-light text-nowrap"
+          routerLink="/asistencia"
+          routerLinkActive="active"
+          ><i class="bi bi-calendar-check"></i
+        ></a>
         <a class="nav-link link-light text-nowrap" routerLink="/informes" routerLinkActive="active"
           ><i class="bi bi-file-earmark-bar-graph"></i
+        ></a>
+        <a
+          class="nav-link link-light text-nowrap"
+          routerLink="/configuracion"
+          routerLinkActive="active"
+          ><i class="bi bi-sliders"></i
         ></a>
         @if (rol() === 'administrador') {
           <a
@@ -171,12 +170,6 @@
             routerLink="/docentes"
             routerLinkActive="active"
             ><i class="bi bi-person-video3"></i
-          ></a>
-          <a
-            class="nav-link link-light text-nowrap"
-            routerLink="/configuracion"
-            routerLinkActive="active"
-            ><i class="bi bi-sliders"></i
           ></a>
         }
         <button

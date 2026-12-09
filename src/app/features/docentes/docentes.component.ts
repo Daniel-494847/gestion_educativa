@@ -23,6 +23,7 @@ export class DocentesComponent {
   readonly cursos = signal<Curso[]>([]);
   readonly seleccionados = signal<string[]>([]);
   readonly cargando = signal(false);
+  readonly eliminandoUid = signal<string | null>(null);
   readonly enviandoRecuperacion = signal(false);
   readonly error = signal('');
   readonly aviso = signal('');
@@ -117,6 +118,43 @@ export class DocentesComponent {
     this.formulario.reset({ uid: '', nombre: '', correo: '', clave: '' });
     this.seleccionados.set([]);
     this.error.set('');
+  }
+
+  docenteEditando(): UsuarioDocente | null {
+    const uid = this.editandoUid();
+    return uid ? this.docentes().find((docente) => docente.uid === uid) ?? null : null;
+  }
+
+  async eliminar(docente: UsuarioDocente): Promise<void> {
+    if (this.eliminandoUid()) return;
+    const cursos = this.cursosDe(docente.uid);
+    if (cursos.length) {
+      this.error.set(
+        `No se puede eliminar a ${docente.nombre}: tiene ${cursos.length} curso(s) asignado(s). Reasígnalos antes de eliminarlo.`,
+      );
+      this.aviso.set('');
+      return;
+    }
+    const confirmado = window.confirm(
+      `¿Eliminar al docente ${docente.nombre} (${docente.correo})?\n\nEsta acción no se puede deshacer.`,
+    );
+    if (!confirmado) return;
+
+    this.eliminandoUid.set(docente.uid);
+    this.error.set('');
+    this.aviso.set('');
+    this.guardado.set(null);
+    try {
+      await this.datos.eliminarDocente(docente.uid);
+      if (this.editandoUid() === docente.uid) {
+        this.cancelarEdicion();
+      }
+      this.aviso.set('El docente y su cuenta de acceso se eliminaron correctamente.');
+    } catch (error) {
+      this.error.set(this.mensajeError(error, true));
+    } finally {
+      this.eliminandoUid.set(null);
+    }
   }
 
   async guardar(): Promise<void> {
@@ -223,10 +261,19 @@ export class DocentesComponent {
       return 'Error de red. Verifica tu conexión a internet e inténtalo otra vez.';
     }
     if (codigo.includes('permission-denied')) {
-      return 'No tienes permisos de administrador para guardar el perfil del docente en Firestore.';
+      return 'No tienes permisos de administrador para realizar esta acción.';
     }
     if (codigo.includes('unauthenticated')) {
       return 'Tu sesión expiró. Vuelve a iniciar sesión.';
+    }
+    if (codigo === 'functions/internal') {
+      return 'El servidor no pudo completar la eliminación. Revisa los registros de Cloud Functions para conocer la causa.';
+    }
+    if (codigo === 'functions/not-found' || codigo === 'functions/unimplemented') {
+      return 'No está disponible la función para eliminar docentes. Despliega las Cloud Functions e inténtalo nuevamente.';
+    }
+    if (codigo.includes('failed-precondition') && mensaje) {
+      return mensaje;
     }
     if (codigo.includes('not-found')) {
       return 'No se encontró la cuenta del docente.';

@@ -6,11 +6,12 @@ import { Curso, RolUsuario } from '../models/academico.model';
 import { AuthService } from '../core/auth/auth.service';
 import { CursoActualService } from '../core/services/curso-actual.service';
 import { DatosService } from '../core/services/datos.service';
+import { NotificacionListComponent } from '../core/components/notificacion-list.component';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, NotificacionListComponent],
   templateUrl: './app-shell.component.html',
 })
 export class AppShellComponent {

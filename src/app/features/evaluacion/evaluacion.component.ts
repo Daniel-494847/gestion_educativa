@@ -1,7 +1,9 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { CalculosService } from '../../core/services/calculos.service';
+import { slug } from '../../core/utils/slug.util';
 import { CursoActualService } from '../../core/services/curso-actual.service';
 import { DatosService } from '../../core/services/datos.service';
+import { NotificacionService } from '../../core/services/notificacion.service';
 import {
   ConfigCurso,
   Estudiante,
@@ -22,6 +24,7 @@ interface DocumentoEvaluacion extends Record<string, unknown>, RegistroEvaluacio
 })
 export class EvaluacionComponent {
   private readonly datos = inject(DatosService);
+  private readonly notificacion = inject(NotificacionService);
   readonly cursoActual = inject(CursoActualService);
   readonly calculos = inject(CalculosService);
   readonly estudiantes = signal<Estudiante[]>([]);
@@ -58,7 +61,7 @@ export class EvaluacionComponent {
         'cursos',
         curso.id,
         'evaluaciones',
-        `${this.slug(area)}_${trimestre}`,
+        `${slug(area)}_${trimestre}`,
       ];
       const suscripciones = untracked(() => [
         this.datos.observarEstudiantes(curso.colegioId, curso.id).subscribe({
@@ -209,11 +212,10 @@ export class EvaluacionComponent {
       this.calculos.validarNotas(notas, curso.config).map((error) => `${id}: ${error}`),
     );
     if (errores.length) {
-      this.error.set('Hay notas fuera de los límites permitidos. Revísalas antes de guardar.');
+      this.notificacion.error('Hay notas fuera de los límites permitidos. Revísalas antes de guardar.');
       return;
     }
     this.guardando.set(true);
-    this.error.set('');
     try {
       await this.datos.guardarEvaluacion({
           colegioId: curso.colegioId,
@@ -222,9 +224,9 @@ export class EvaluacionComponent {
           area,
           ...this.registro(),
         });
-      this.mensaje.set('La evaluación se guardó correctamente.');
+      this.notificacion.exito('La evaluación se guardó correctamente.');
     } catch {
-      this.error.set('No se guardaron las notas. Verifica el trimestre y los permisos del curso.');
+      this.notificacion.error('No se guardaron las notas. Verifica el trimestre y los permisos del curso.');
     } finally {
       this.guardando.set(false);
     }
@@ -285,14 +287,5 @@ export class EvaluacionComponent {
       hacer: Array.from({ length: criterios.hacer.length }, () => null),
       auto: null,
     };
-  }
-
-  private slug(area: string): string {
-    return area
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('es')
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_|_$/g, '');
   }
 }
