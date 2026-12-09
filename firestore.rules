@@ -9,14 +9,25 @@ service cloud.firestore {
       return autenticado() && request.auth.token.rol == 'administrador';
     }
 
+    function usuarioPerfilExiste() {
+      return exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    function usuarioPerfilDatos() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
     function rolMaestro() {
-      return autenticado() && request.auth.token.rol == 'maestro';
+      return autenticado()
+        && (request.auth.token.rol == 'maestro'
+          || (usuarioPerfilExiste() && usuarioPerfilDatos().rol == 'maestro'));
     }
 
     function miembroDelColegio(colegioId) {
       return autenticado()
-        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.colegios is list
-        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.colegios.hasAny([colegioId]);
+        && usuarioPerfilExiste()
+        && usuarioPerfilDatos().colegios is list
+        && usuarioPerfilDatos().colegios.hasAny([colegioId]);
     }
 
     function cursoExiste(colegioId, cursoId) {
@@ -177,12 +188,13 @@ service cloud.firestore {
 
         match /asistencia/{asistenciaId} {
           allow read: if puedeAccederCurso(colegioId, cursoId);
-          allow create, update: if rolAdministrador()
-            || (rolMaestro()
-              && puedeAccederCurso(colegioId, cursoId)
-              && trimestreDeAsistencia(asistenciaId) in ['t1', 't2', 't3']
-              && trimestreAbierto(colegioId, cursoId, trimestreDeAsistencia(asistenciaId))
-              && request.resource.data.trimestre == trimestreDeAsistencia(asistenciaId));
+          allow create, update: if (rolAdministrador()
+              || (rolMaestro() && puedeAccederCurso(colegioId, cursoId)))
+            && trimestreDeAsistencia(asistenciaId) in ['t1', 't2', 't3']
+            && trimestreAbierto(colegioId, cursoId, trimestreDeAsistencia(asistenciaId))
+            && request.resource.data.trimestre == trimestreDeAsistencia(asistenciaId)
+            && request.resource.data.dias is list
+            && request.resource.data.registros is map;
           allow delete: if rolAdministrador()
             || (rolMaestro()
               && puedeAccederCurso(colegioId, cursoId)
@@ -203,6 +215,7 @@ service cloud.firestore {
             && trimestreAbierto(colegioId, cursoId, trimestreDeEvaluacion(evaluacionId))
             && request.resource.data.trimestre == trimestreDeEvaluacion(evaluacionId)
             && request.resource.data.area is string
+            && request.resource.data.criterios is map
             && request.resource.data.notas is map;
           allow delete: if rolAdministrador();
 
@@ -227,11 +240,6 @@ service cloud.firestore {
         }
 
         match /auditoria/{auditId} {
-          allow read: if puedeAccederCurso(colegioId, cursoId);
-          allow write: if rolAdministrador();
-        }
-
-        match /{subcoleccion}/{documentoId} {
           allow read: if puedeAccederCurso(colegioId, cursoId);
           allow write: if rolAdministrador();
         }

@@ -1,6 +1,7 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { EMPTY, catchError, from, of, switchMap } from 'rxjs';
 import { Curso, RolUsuario } from '../models/academico.model';
 import { AuthService } from '../core/auth/auth.service';
 import { CursoActualService } from '../core/services/curso-actual.service';
@@ -24,31 +25,39 @@ export class AppShellComponent {
   readonly error = signal('');
 
   constructor() {
-    this.auth.usuario$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: async (usuario) => {
-        if (!usuario) {
-          await this.router.navigateByUrl('/ingresar');
-          return;
-        }
-        this.correo.set(usuario.email ?? '');
-        this.rol.set(await this.auth.obtenerRol(usuario));
-        this.datos
-          .observarCursos(usuario.uid, this.rol() ?? 'maestro')
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: (cursos) => {
-              this.cursos.set(cursos);
-              const actual = this.cursoActual.curso();
-              if (!actual || !cursos.some((curso) => curso.id === actual.id)) {
-                if (cursos[0]) this.cursoActual.seleccionar(cursos[0]);
-                else this.cursoActual.curso.set(null);
-              }
-            },
-            error: () => this.error.set('No se pudieron cargar los cursos asignados.'),
-          });
-      },
-      error: () => this.error.set('No se pudo verificar la sesión. Vuelve a ingresar.'),
-    });
+    this.auth.usuario$
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        switchMap((usuario) => {
+          if (!usuario) {
+            void this.router.navigateByUrl('/ingresar');
+            return of([] as Curso[]);
+          }
+          this.correo.set(usuario.email ?? '');
+          return from(this.auth.obtenerRol(usuario)).pipe(
+            switchMap((rol) => {
+              this.rol.set(rol);
+              return this.datos.observarCursos(usuario.uid, rol ?? 'maestro').pipe(
+                catchError(() => {
+                  this.error.set('No se pudieron cargar los cursos asignados.');
+                  return EMPTY;
+                }),
+              );
+            }),
+          );
+        }),
+      )
+      .subscribe({
+        next: (cursos) => {
+          this.cursos.set(cursos);
+          const actual = this.cursoActual.curso();
+          if (!actual || !cursos.some((curso) => curso.id === actual.id)) {
+            if (cursos[0]) this.cursoActual.seleccionar(cursos[0]);
+            else this.cursoActual.curso.set(null);
+          }
+        },
+        error: () => this.error.set('No se pudo verificar la sesión. Vuelve a ingresar.'),
+      });
   }
 
   seleccionarCurso(id: string): void {

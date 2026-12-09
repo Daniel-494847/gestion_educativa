@@ -1,4 +1,4 @@
-﻿<section class="container-fluid p-0">
+<section class="container-fluid p-0">
   <div class="mb-4">
     <p class="small text-uppercase text-success fw-semibold mb-1">ADMINISTRACIÓN DEL SISTEMA</p>
     <h1 class="h3 fw-bold mb-1">Docentes</h1>
@@ -33,40 +33,79 @@
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-start mb-3">
             <div>
-              <h2 class="h5 fw-bold mb-1">{{ editandoUid() ? 'Editar docente' : 'Crear cuenta de docente' }}</h2>
+              <h2 class="h5 fw-bold mb-1">
+                @if (modo() === 'editar') { Editar docente }
+                @else if (modo() === 'vincular') { Vincular docente existente }
+                @else { Crear cuenta de docente }
+              </h2>
               <p class="small text-body-secondary mb-0">
-                {{ editandoUid()
-                  ? 'Actualiza el nombre, correo de contacto y colegios asignados.'
-                  : 'Se creará la cuenta de acceso y el perfil automáticamente.' }}
+                @if (modo() === 'editar') {
+                  Actualiza el nombre, correo de contacto y colegios asignados.
+                } @else if (modo() === 'vincular') {
+                  Registra el perfil de una cuenta ya creada en Firebase Authentication.
+                } @else {
+                  Se creará la cuenta de acceso y el perfil automáticamente sin cerrar tu sesión.
+                }
               </p>
             </div>
-            <i class="bi {{ editandoUid() ? 'bi-pencil-square' : 'bi-person-plus' }} text-primary fs-5"></i>
+            <i class="bi {{ modo() === 'editar' ? 'bi-pencil-square' : modo() === 'vincular' ? 'bi-link-45deg' : 'bi-person-plus' }} text-primary fs-5"></i>
           </div>
 
-          @if (!editandoUid()) {
+          @if (modo() !== 'editar') {
+            <ul class="nav nav-pills nav-fill mb-3">
+              <li class="nav-item">
+                <button type="button" class="nav-link" [class.active]="modo() === 'nuevo'" (click)="cambiarModo('nuevo')">
+                  <i class="bi bi-person-plus me-1"></i>Crear cuenta
+                </button>
+              </li>
+              <li class="nav-item">
+                <button type="button" class="nav-link" [class.active]="modo() === 'vincular'" (click)="cambiarModo('vincular')">
+                  <i class="bi bi-link-45deg me-1"></i>Vincular por UID
+                </button>
+              </li>
+            </ul>
+          }
+
+          @if (modo() === 'nuevo') {
             <div class="alert alert-info small">
-              <strong>Automático:</strong> al guardar se crea la cuenta en Firebase Authentication, se asigna el rol <code>maestro</code> y se guarda el perfil. No necesitas entrar a la base de datos.
+              <strong>Directo y sin servidor adicional:</strong> crea la cuenta en Firebase Authentication y guarda su perfil en Firestore manteniendo tu sesión activa.
+            </div>
+          } @else if (modo() === 'vincular') {
+            <div class="alert alert-info small">
+              <strong>Cuenta existente:</strong> si ya creaste la cuenta en Firebase Console o por script, pega aquí su UID para habilitarle colegios.
             </div>
           } @else {
             <div class="alert alert-warning small">
-              <strong>Edición:</strong> aquí puedes cambiar nombre, correo de contacto y colegios. La contraseña de acceso no se cambia desde este formulario.
+              <strong>Edición:</strong> actualiza aquí nombre, correo de contacto y colegios. Debajo puedes enviar un enlace de restablecimiento de contraseña al docente.
             </div>
           }
 
           <form [formGroup]="formulario" (ngSubmit)="guardar()" class="vstack gap-3">
+            @if (modo() === 'vincular') {
+              <div>
+                <label for="docente-uid" class="form-label">UID de Firebase Auth *</label>
+                <input id="docente-uid" class="form-control font-monospace" formControlName="uid" placeholder="Ej. xYz123AbC..." />
+              </div>
+            }
             <div>
               <label for="docente-nombre" class="form-label">Nombre completo *</label>
               <input id="docente-nombre" class="form-control" formControlName="nombre" autocomplete="name" placeholder="Ana Pérez" />
+              @if (formulario.controls.nombre.touched && formulario.controls.nombre.invalid) {
+                <div class="form-text text-danger">Ingresa el nombre completo del docente.</div>
+              }
             </div>
             <div>
-              <label for="docente-correo" class="form-label">Correo de acceso *</label>
+              <label for="docente-correo" class="form-label">Correo electrónico *</label>
               <input id="docente-correo" type="email" class="form-control" formControlName="correo" autocomplete="email" placeholder="docente@colegio.edu.bo" />
-              @if (editandoUid()) {
-                <div class="form-text">Este correo actualiza el perfil. Si necesitas cambiar el correo de inicio de sesión, hazlo desde Firebase Auth.</div>
+              @if (formulario.controls.correo.touched && formulario.controls.correo.invalid) {
+                <div class="form-text text-danger">Ingresa un correo electrónico válido.</div>
+              }
+              @if (modo() === 'editar') {
+                <div class="form-text">Este correo actualiza el perfil en Firestore y se usa para enviar el enlace de recuperación.</div>
               }
             </div>
 
-            @if (!editandoUid()) {
+            @if (modo() === 'nuevo') {
               <div>
                 <label for="docente-clave" class="form-label">Contraseña temporal *</label>
                 <div class="input-group">
@@ -105,17 +144,36 @@
 
             <div class="d-flex gap-2">
               <button class="btn btn-primary" type="submit" [disabled]="formulario.invalid || cargando() || !colegios().length">
-                @if (cargando()) { <span class="spinner-border spinner-border-sm me-2"></span>{{ editandoUid() ? 'Guardando…' : 'Creando…' }} }
-                @else if (editandoUid()) { <i class="bi bi-save me-1"></i>Guardar cambios }
+                @if (cargando()) { <span class="spinner-border spinner-border-sm me-2"></span>{{ modo() === 'editar' ? 'Guardando…' : modo() === 'vincular' ? 'Vinculando…' : 'Creando…' }} }
+                @else if (modo() === 'editar') { <i class="bi bi-save me-1"></i>Guardar cambios }
+                @else if (modo() === 'vincular') { <i class="bi bi-link-45deg me-1"></i>Vincular docente }
                 @else { <i class="bi bi-person-plus me-1"></i>Crear docente }
               </button>
-              @if (editandoUid()) {
+              @if (modo() === 'editar') {
                 <button class="btn btn-outline-secondary" type="button" (click)="cancelarEdicion()" [disabled]="cargando()">
                   Cancelar
                 </button>
               }
             </div>
           </form>
+
+          @if (modo() === 'editar') {
+            <hr class="my-4" />
+            <div class="mb-3">
+              <h3 class="h6 fw-bold mb-1">Acceso del docente</h3>
+              <p class="small text-body-secondary mb-0">
+                Envía un correo oficial de Firebase Authentication para que el docente defina una nueva contraseña.
+              </p>
+            </div>
+            <button class="btn btn-outline-primary" type="button" (click)="enviarRecuperacion()"
+              [disabled]="enviandoRecuperacion() || cargando() || formulario.controls.correo.invalid">
+              @if (enviandoRecuperacion()) {
+                <span class="spinner-border spinner-border-sm me-2"></span>Enviando enlace…
+              } @else {
+                <i class="bi bi-envelope-arrow-up me-1"></i>Enviar enlace para restablecer contraseña
+              }
+            </button>
+          }
         </div>
       </section>
     </div>

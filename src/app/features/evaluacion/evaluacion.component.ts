@@ -1,5 +1,4 @@
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { CalculosService } from '../../core/services/calculos.service';
 import { CursoActualService } from '../../core/services/curso-actual.service';
 import { DatosService } from '../../core/services/datos.service';
@@ -23,7 +22,6 @@ interface DocumentoEvaluacion extends Record<string, unknown>, RegistroEvaluacio
 })
 export class EvaluacionComponent {
   private readonly datos = inject(DatosService);
-  private readonly destroyRef = inject(DestroyRef);
   readonly cursoActual = inject(CursoActualService);
   readonly calculos = inject(CalculosService);
   readonly estudiantes = signal<Estudiante[]>([]);
@@ -46,6 +44,8 @@ export class EvaluacionComponent {
       const trimestre = this.trimestre();
       this.estudiantes.set([]);
       this.registro.set({ criterios: { ser: [], saber: [], hacer: [] }, notas: {} });
+      this.error.set('');
+      this.mensaje.set('');
       if (!curso) return;
       if (!area || !curso.config.areas.includes(area)) {
         this.area.set(curso.config.areas[0] ?? '');
@@ -60,7 +60,7 @@ export class EvaluacionComponent {
         'evaluaciones',
         `${this.slug(area)}_${trimestre}`,
       ];
-      const suscripciones = [
+      const suscripciones = untracked(() => [
         this.datos.observarEstudiantes(curso.colegioId, curso.id).subscribe({
           next: (estudiantes) => {
             this.estudiantes.set(estudiantes);
@@ -70,22 +70,27 @@ export class EvaluacionComponent {
         }),
         this.datos.observarDocumento<DocumentoEvaluacion>(path).subscribe({
           next: (documento) => {
+            const base = this.registroInicial(curso.config);
             if (documento) {
-              const registro = {
-                criterios: documento.criterios,
-                notas: documento.notas,
+              const criteriosDoc = documento.criterios;
+              const registro: RegistroEvaluacion = {
+                criterios: {
+                  ser: Array.isArray(criteriosDoc?.ser) ? criteriosDoc.ser : base.criterios.ser,
+                  saber: Array.isArray(criteriosDoc?.saber) ? criteriosDoc.saber : base.criterios.saber,
+                  hacer: Array.isArray(criteriosDoc?.hacer) ? criteriosDoc.hacer : base.criterios.hacer,
+                },
+                notas: documento.notas ?? base.notas,
               };
               this.registro.set(registro);
               this.asegurarNotas(this.estudiantes());
             } else {
-              const registro = this.registroInicial(curso.config);
-              this.registro.set(registro);
+              this.registro.set(base);
               this.asegurarNotas(this.estudiantes());
             }
           },
           error: () => this.error.set('No se pudieron cargar las notas del área.'),
         }),
-      ];
+      ]);
       onCleanup(() => suscripciones.forEach((suscripcion) => suscripcion.unsubscribe()));
     });
   }

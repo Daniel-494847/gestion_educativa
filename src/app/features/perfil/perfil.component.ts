@@ -1,6 +1,7 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { EMPTY, catchError, combineLatest, from, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { CursoActualService } from '../../core/services/curso-actual.service';
 import { DatosService } from '../../core/services/datos.service';
@@ -31,54 +32,58 @@ export class PerfilComponent {
   private cargaColegios = 0;
 
   constructor() {
-    this.auth.usuario$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: async (usuario) => {
-        if (!usuario) return;
-        this.uid.set(usuario.uid);
-        this.correo.set(usuario.email ?? '');
-        const rol = await this.auth.obtenerRol(usuario);
-        this.rol.set(rol);
-        if (!rol) {
-          this.error.set('Tu cuenta no tiene un rol habilitado. Solicita acceso al administrador.');
+    this.auth.usuario$
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        switchMap((usuario) => {
+          if (!usuario) return EMPTY;
+          this.uid.set(usuario.uid);
+          this.correo.set(usuario.email ?? '');
+          return from(this.auth.obtenerRol(usuario)).pipe(
+            switchMap((rol) => {
+              this.rol.set(rol);
+              if (!rol) {
+                this.error.set(
+                  'Tu cuenta no tiene un rol habilitado. Solicita acceso al administrador.',
+                );
+                this.cargando.set(false);
+                this.perfilCargando.set(false);
+                return EMPTY;
+              }
+              return combineLatest({
+                perfil: this.datos.observarDocumento<UsuarioPerfil>(['usuarios', usuario.uid]).pipe(
+                  catchError(() => {
+                    this.error.set('No se pudo cargar tu perfil de usuario.');
+                    this.perfilCargando.set(false);
+                    return of(null);
+                  }),
+                ),
+                cursos: this.datos.observarCursos(usuario.uid, rol).pipe(
+                  catchError(() => {
+                    this.error.set('No se pudieron cargar los cursos asignados a tu cuenta.');
+                    this.cargando.set(false);
+                    return of([] as Curso[]);
+                  }),
+                ),
+              });
+            }),
+          );
+        }),
+      )
+      .subscribe({
+        next: ({ perfil, cursos }) => {
+          this.perfil.set(perfil);
+          this.perfilCargando.set(false);
+          this.cursos.set(cursos);
+          this.cargando.set(false);
+          this.refrescarColegios();
+        },
+        error: () => {
+          this.error.set('No se pudo verificar la sesión. Vuelve a ingresar.');
           this.cargando.set(false);
           this.perfilCargando.set(false);
-          return;
-        }
-        this.datos
-          .observarDocumento<UsuarioPerfil>(['usuarios', usuario.uid])
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: (perfil) => {
-              this.perfil.set(perfil);
-              this.perfilCargando.set(false);
-              this.refrescarColegios();
-            },
-            error: () => {
-              this.error.set('No se pudo cargar tu perfil de usuario.');
-              this.perfilCargando.set(false);
-            },
-          });
-        this.datos
-          .observarCursos(usuario.uid, rol)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: (cursos) => {
-              this.cursos.set(cursos);
-              this.cargando.set(false);
-              this.refrescarColegios();
-            },
-            error: () => {
-              this.error.set('No se pudieron cargar los cursos asignados a tu cuenta.');
-              this.cargando.set(false);
-            },
-          });
-      },
-      error: () => {
-        this.error.set('No se pudo verificar la sesión. Vuelve a ingresar.');
-        this.cargando.set(false);
-        this.perfilCargando.set(false);
-      },
-    });
+        },
+      });
   }
 
   nombre(): string {

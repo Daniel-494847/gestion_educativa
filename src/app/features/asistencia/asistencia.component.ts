@@ -1,6 +1,5 @@
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CursoActualService } from '../../core/services/curso-actual.service';
 import { DatosService } from '../../core/services/datos.service';
 import { CalculosService } from '../../core/services/calculos.service';
@@ -20,7 +19,6 @@ interface DocumentoAsistencia extends Record<string, unknown> {
 })
 export class AsistenciaComponent {
   private readonly datos = inject(DatosService);
-  private readonly destroyRef = inject(DestroyRef);
   readonly cursoActual = inject(CursoActualService);
   readonly calculos = inject(CalculosService);
   readonly estudiantes = signal<Estudiante[]>([]);
@@ -28,8 +26,6 @@ export class AsistenciaComponent {
   readonly mesSeleccionado = signal('');
   readonly dias = signal<string[]>([]);
   readonly registros = signal<Record<string, Record<string, CodigoAsistencia>>>({});
-  readonly registrosGuardados = signal<Record<string, Record<string, CodigoAsistencia>>>({});
-  readonly diasGuardados = signal<string[]>([]);
   readonly error = signal('');
   readonly mensaje = signal('');
   readonly guardando = signal(false);
@@ -48,16 +44,25 @@ export class AsistenciaComponent {
       this.estudiantes.set([]);
       this.dias.set([]);
       this.registros.set({});
-      if (!curso) return;
+      this.error.set('');
+      this.mensaje.set('');
+      if (!curso) {
+        this.meses.set([]);
+        this.mesSeleccionado.set('');
+        return;
+      }
       this.meses.set(curso.config.meses);
-      if (!mes && curso.config.meses[0]) {
+      if (!curso.config.meses.length) {
+        this.mesSeleccionado.set('');
+        return;
+      }
+      if (!mes || !curso.config.meses.includes(mes)) {
         this.mesSeleccionado.set(curso.config.meses[0]);
         return;
       }
-      if (!mes) return;
 
       const trimestre = this.trimestreDelMes(mes);
-      const suscripciones = [
+      const suscripciones = untracked(() => [
         this.datos
           .observarEstudiantes(curso.colegioId, curso.id)
           .subscribe({
@@ -77,12 +82,10 @@ export class AsistenciaComponent {
             next: (documento) => {
               this.dias.set(documento?.dias ?? []);
               this.registros.set(documento?.registros ?? {});
-              this.diasGuardados.set(documento?.dias ?? []);
-              this.registrosGuardados.set(structuredClone(documento?.registros ?? {}));
             },
             error: () => this.error.set('No se pudo cargar la asistencia de este mes.'),
           }),
-      ];
+      ]);
       onCleanup(() => suscripciones.forEach((suscripcion) => suscripcion.unsubscribe()));
     });
   }
@@ -108,10 +111,15 @@ export class AsistenciaComponent {
   seleccionarCodigo(estudianteId: string, dia: string, evento: Event): void {
     if (!(evento.target instanceof HTMLSelectElement)) return;
     const codigo = evento.target.value as CodigoAsistencia;
-    this.registros.update((registros) => ({
-      ...registros,
-      [estudianteId]: { ...(registros[estudianteId] ?? {}), [dia]: codigo },
-    }));
+    this.registros.update((registros) => {
+      const marcas = { ...(registros[estudianteId] ?? {}) };
+      if (codigo) marcas[dia] = codigo;
+      else delete marcas[dia];
+      return {
+        ...registros,
+        [estudianteId]: marcas,
+      };
+    });
     this.mensaje.set('');
   }
 
@@ -191,8 +199,6 @@ export class AsistenciaComponent {
           registros: this.registros(),
         },
       );
-      this.diasGuardados.set([...this.dias()]);
-      this.registrosGuardados.set(structuredClone(this.registros()));
       this.mensaje.set('La asistencia se guardó correctamente.');
     } catch {
       this.error.set('No se guardó la asistencia. Verifica el estado del trimestre y tus permisos.');

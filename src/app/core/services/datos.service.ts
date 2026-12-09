@@ -1,4 +1,13 @@
 import { Injectable } from '@angular/core';
+import { deleteApp, initializeApp } from 'firebase/app';
+import {
+  createUserWithEmailAndPassword,
+  deleteUser,
+  inMemoryPersistence,
+  initializeAuth,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
 import {
   addDoc,
   collection,
@@ -15,13 +24,14 @@ import {
   DocumentData,
   writeBatch,
 } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import {
   Colegio,
   Curso,
   Estudiante,
   LlamadaAtencion,
+  RegistroEvaluacion,
   RolUsuario,
   UsuarioDocente,
 } from '../../models/academico.model';
@@ -251,6 +261,7 @@ export class DatosService {
     cursoId: string;
     area: string;
     trimestre: string;
+    criterios: RegistroEvaluacion['criterios'];
     notas: Record<string, unknown>;
   }): Promise<void> {
     const id = `${this.slug(datos.area)}_${datos.trimestre}`;
@@ -259,10 +270,10 @@ export class DatosService {
       {
         area: datos.area,
         trimestre: datos.trimestre,
+        criterios: datos.criterios,
         notas: datos.notas,
         actualizadoEn: serverTimestamp(),
       },
-      { merge: true },
     );
   }
 
@@ -272,24 +283,51 @@ export class DatosService {
     clave: string;
     colegios: string[];
   }): Promise<{ uid: string }> {
-    const crear = httpsCallable<typeof datos, { uid: string }>(
-      this.firebase.functions,
-      'crearDocente',
+    const nombre = datos.nombre.trim();
+    const correo = datos.correo.trim().toLowerCase();
+    const colegios = [...new Set(datos.colegios)];
+    // Usa una instancia secundaria en memoria para crear la cuenta sin cerrar la sesión del administrador.
+    const appSecundaria = initializeApp(
+      environment.firebase,
+      `docente-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     );
-    const resultado = await crear(datos);
-    return resultado.data;
-  }
-
-  async actualizarAccesoDocente(datos: {
-    uid: string;
-    correo?: string;
-    clave?: string;
-  }): Promise<void> {
-    const actualizar = httpsCallable<typeof datos, { ok: boolean }>(
-      this.firebase.functions,
-      'actualizarAccesoDocente',
-    );
-    await actualizar(datos);
+    const authSecundaria = initializeAuth(appSecundaria, {
+      persistence: inMemoryPersistence,
+    });
+    let usuarioCreado: Awaited<ReturnType<typeof createUserWithEmailAndPassword>>['user'] | null =
+      null;
+    try {
+      const credencial = await createUserWithEmailAndPassword(
+        authSecundaria,
+        correo,
+        datos.clave,
+      );
+      usuarioCreado = credencial.user;
+      try {
+        await updateProfile(usuarioCreado, { displayName: nombre });
+      } catch {
+        // El nombre principal se conserva en el perfil de Firestore.
+      }
+      await setDoc(doc(this.firebase.db, 'usuarios', usuarioCreado.uid), {
+        nombre,
+        correo,
+        rol: 'maestro',
+        colegios,
+      });
+      return { uid: usuarioCreado.uid };
+    } catch (error) {
+      if (usuarioCreado) {
+        try {
+          await deleteUser(usuarioCreado);
+        } catch {
+          // Si falla la limpieza, el administrador puede vincular el UID existente.
+        }
+      }
+      throw error;
+    } finally {
+      await signOut(authSecundaria).catch(() => undefined);
+      await deleteApp(appSecundaria).catch(() => undefined);
+    }
   }
 
   async guardarPerfilDocente(
@@ -312,11 +350,11 @@ export class DatosService {
       doc(this.firebase.db, 'colegios', datos.colegioId, 'cursos', datos.cursoId, 'asistencia', id),
       {
         trimestre: datos.trimestre,
+        mes: datos.mes,
         dias: datos.dias,
         registros: datos.registros,
         actualizadoEn: serverTimestamp(),
       },
-      { merge: true },
     );
   }
 

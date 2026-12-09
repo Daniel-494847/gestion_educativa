@@ -10,6 +10,7 @@ import {
   UserCredential,
   verifyPasswordResetCode,
 } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 import { Observable } from 'rxjs';
 import { RolUsuario } from '../../models/academico.model';
 import { FirebaseService } from '../services/firebase.service';
@@ -43,8 +44,17 @@ export class AuthService {
 
   async obtenerRol(usuario: User): Promise<RolUsuario | null> {
     const resultado = await getIdTokenResult(usuario);
-    const rol = resultado.claims['rol'];
-    return rol === 'administrador' || rol === 'maestro' ? rol : null;
+    const rolClaim = resultado.claims['rol'];
+    if (rolClaim === 'administrador' || rolClaim === 'maestro') {
+      return rolClaim;
+    }
+    try {
+      const perfil = await getDoc(doc(this.firebase.db, 'usuarios', usuario.uid));
+      const rolPerfil = perfil.data()?.['rol'];
+      return rolPerfil === 'administrador' || rolPerfil === 'maestro' ? rolPerfil : null;
+    } catch {
+      return null;
+    }
   }
 
   async enviarRecuperacion(correo: string): Promise<void> {
