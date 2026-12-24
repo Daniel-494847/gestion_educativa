@@ -1,0 +1,27 @@
+:host {
+  display: block;
+  padding-bottom: 72px;
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #14201c);
+  --fg: light-dark(#17261f, #e8f0ec);
+  --ln: light-dark(#9bb3a7, #456055);
+  --hd: light-dark(#dcece3, #22372e);
+  --ac: #1f7a55;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px system-ui, sans-serif;
+}
+
+.registro-barra-superior {
+  position: sticky;
+  top: 62px;
+  z-index: 15;
+  background: var(--bg);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ln);
+}
+
+@page {
+  size: letter portrait;
+  margin: 6mm;
+}

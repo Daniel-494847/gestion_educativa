@@ -1,0 +1,125 @@
+<section class="container-fluid p-0">
+  <div class="mb-4">
+    <p class="small text-uppercase text-success fw-semibold mb-1">ADMINISTRACIÓN DEL SISTEMA</p>
+    <h1 class="h3 fw-bold mb-1">Materias</h1>
+    <p class="text-body-secondary mb-0">
+      Crea y gestiona las materias del sistema. Solo el administrador puede añadirlas; luego se asignan a los docentes por curso.
+    </p>
+  </div>
+
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+  @if (aviso()) { <div class="alert alert-success" role="status">{{ aviso() }}</div> }
+
+  <div class="row g-3">
+    <div class="col-12 col-xl-5">
+      <section class="card shadow-sm h-100">
+        <div class="card-body">
+          <h2 class="h5 fw-bold mb-3">{{ editandoId() ? 'Editar materia' : 'Añadir materia' }}</h2>
+          <form [formGroup]="formulario" (ngSubmit)="guardar()">
+            <div class="mb-3">
+              <label class="form-label" for="materia-nombre">Nombre *</label>
+              <input id="materia-nombre" class="form-control" formControlName="nombre"
+                placeholder="Matemática, Lenguaje, Ciencias Naturales…">
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label class="form-label" for="materia-codigo">Código</label>
+                <input id="materia-codigo" class="form-control" formControlName="codigo">
+              </div>
+              <div class="col-6">
+                <label class="form-label" for="materia-nivel">Nivel *</label>
+                <select id="materia-nivel" class="form-select" formControlName="nivel">
+                  @for (nivel of niveles; track nivel) { <option [value]="nivel">{{ nivel }}</option> }
+                </select>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="materia-campo">Campo curricular</label>
+              <select id="materia-campo" class="form-select" formControlName="campo">
+                @for (campo of campos(); track campo) { <option [value]="campo">{{ campo }}</option> }
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="materia-area">Área *</label>
+              <select id="materia-area" class="form-select" formControlName="area">
+                @for (area of areas(); track area) { <option [value]="area">{{ area }}</option> }
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="materia-detalle">Detalle / observación</label>
+              <input id="materia-detalle" class="form-control" formControlName="detalle"
+                placeholder="Aclaración sobre la materia (opcional)">
+            </div>
+            <div class="form-check mb-3">
+              <input id="materia-activa" class="form-check-input" type="checkbox" formControlName="activa">
+              <label class="form-check-label" for="materia-activa">Materia activa</label>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary" type="submit" [disabled]="formulario.invalid || guardando()">
+                @if (guardando()) {
+                  <span class="spinner-border spinner-border-sm me-2"></span>Guardando…
+                } @else {
+                  <i class="bi bi-plus-lg me-1"></i>{{ editandoId() ? 'Guardar cambios' : 'Añadir materia' }}
+                }
+              </button>
+              @if (editandoId()) {
+                <button class="btn btn-outline-secondary" type="button" (click)="cancelarEdicion()">
+                  Cancelar
+                </button>
+              }
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12 col-xl-7">
+      <section class="card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-1">Materias registradas</h2>
+              <p class="small text-body-secondary mb-0">Disponibles para asignar por curso y docente.</p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button class="btn btn-sm btn-outline-success" type="button"
+                (click)="cargarMateriasPorDefecto()">
+                <i class="bi bi-plus-circle me-1"></i>Materias por defecto
+              </button>
+              <span class="badge rounded-pill text-bg-success">{{ materias().length }}</span>
+            </div>
+          </div>
+          @if (materias().length) {
+            <div class="list-group list-group-flush">
+              @for (materia of materias(); track materia.id) {
+                <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-center gap-2">
+                  <div class="min-w-0">
+                    <strong class="d-block">{{ materia.nombre }}</strong>
+                    <small class="d-block text-body-secondary">
+                      {{ materia.nivel }} · {{ materia.campo || 'Sin campo' }} · {{ materia.area }}
+                      @if (materia.codigo) { · {{ materia.codigo }} }
+                    </small>
+                    @if (materia.detalle) {
+                      <small class="d-block text-body-secondary">{{ materia.detalle }}</small>
+                    }
+                  </div>
+                  <div class="d-flex gap-2 flex-shrink-0">
+                    <span class="badge" [class.text-bg-success]="materia.activa" [class.text-bg-secondary]="!materia.activa">
+                      {{ materia.activa ? 'Activa' : 'Inactiva' }}
+                    </span>
+                    <button class="btn btn-sm btn-outline-primary" type="button" (click)="editar(materia)"
+                      title="Editar"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-sm btn-outline-danger" type="button" (click)="eliminar(materia)"
+                      title="Eliminar"><i class="bi bi-trash"></i></button>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="text-body-secondary mb-0">Todavía no hay materias registradas.</p>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,132 @@
+<section class="container-fluid p-0">
+  <div class="mb-4">
+    <p class="small text-uppercase text-success fw-semibold mb-1">
+      {{ cursoActual.curso()?.grado ?? '' }} {{ cursoActual.curso()?.paralelo ?? '' }}
+      @if (cursoActual.materia()) { · {{ cursoActual.materia()?.nombre }} }
+    </p>
+    <h1 class="h3 fw-bold mb-1">Actividades</h1>
+    <p class="text-body-secondary mb-0">
+      Publica enlaces, tareas, materiales u otras actividades para el curso y la materia seleccionados.
+    </p>
+  </div>
+
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+  @if (aviso()) { <div class="alert alert-success" role="status">{{ aviso() }}</div> }
+
+  <div class="row g-3">
+    <div class="col-12 col-xl-5">
+      <section class="card shadow-sm h-100">
+        <div class="card-body">
+          <h2 class="h5 fw-bold mb-3">Publicar actividad</h2>
+          <form [formGroup]="formulario" (ngSubmit)="publicar()">
+            <div class="mb-3">
+              <label class="form-label" for="actividad-titulo">Título *</label>
+              <input id="actividad-titulo" class="form-control" formControlName="titulo"
+                placeholder="Ej. Guía de repaso de fracciones">
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label class="form-label" for="actividad-tipo">Tipo *</label>
+                <select id="actividad-tipo" class="form-select" formControlName="tipo">
+                  @for (tipo of tipos; track tipo) { <option [value]="tipo">{{ tipo }}</option> }
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label" for="actividad-fecha">Fecha *</label>
+                <input id="actividad-fecha" type="date" class="form-control" formControlName="fecha">
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="actividad-materia">Materia *</label>
+                <select id="actividad-materia" class="form-select" formControlName="materiaId">
+                  @for (materia of materiasDisponibles(); track materia.id) {
+                    <option [value]="materia.id">{{ materia.nombre }} · {{ materia.nivel }}</option>
+                  }
+                </select>
+                <div class="form-text">Solo puedes publicar en las materias que tengas asignadas.</div>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="actividad-url">
+                {{ formulario.controls.tipo.value === 'Enlace' ? 'Enlace (URL) *' : 'Enlace o recurso (opcional)' }}
+              </label>
+              <input id="actividad-url" class="form-control" formControlName="url"
+                placeholder="https://www.ejemplo.com/recurso"
+                [required]="formulario.controls.tipo.value === 'Enlace'">
+              <div class="form-text">Usa http:// o https:// para que se pueda abrir desde la lista.</div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="actividad-descripcion">Descripción</label>
+              <textarea id="actividad-descripcion" class="form-control" rows="4"
+                formControlName="descripcion" placeholder="Instrucciones o detalles de la actividad"></textarea>
+            </div>
+            <button class="btn btn-primary" type="submit"
+              [disabled]="formulario.invalid || guardando()">
+              @if (guardando()) {
+                <span class="spinner-border spinner-border-sm me-2"></span>Publicando…
+              } @else {
+                <i class="bi bi-send me-1"></i>Publicar actividad
+              }
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12 col-xl-7">
+      <section class="card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-1">Actividades publicadas</h2>
+              <p class="small text-body-secondary mb-0">Del curso activo.</p>
+            </div>
+            <span class="badge rounded-pill text-bg-success">{{ ordenadas().length }}</span>
+          </div>
+          @if (ordenadas().length) {
+            <div class="list-group list-group-flush">
+              @for (actividad of ordenadas(); track actividad.id) {
+                <div class="list-group-item px-0 py-3">
+                  <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div class="min-w-0">
+                      <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="badge text-bg-primary">{{ actividad.tipo }}</span>
+                        @if (actividad.materiaNombre) {
+                          <span class="badge text-bg-secondary">{{ actividad.materiaNombre }}</span>
+                        }
+                        <strong>{{ actividad.titulo }}</strong>
+                      </div>
+                      <small class="d-block text-body-secondary mt-1">Fecha: {{ actividad.fecha }}</small>
+                      @if (actividad.descripcion) {
+                        <p class="small text-body-secondary mb-0 mt-1">{{ actividad.descripcion }}</p>
+                      }
+                      @if (actividad.url) {
+                        <div class="mt-2">
+                          @if (esEnlaceSeguro(actividad.url)) {
+                            <a class="btn btn-sm btn-outline-primary" [href]="actividad.url"
+                              target="_blank" rel="noopener noreferrer">
+                              <i class="bi bi-box-arrow-up-right me-1"></i>Abrir enlace
+                            </a>
+                          } @else {
+                            <span class="small text-body-secondary">{{ actividad.url }}</span>
+                          }
+                        </div>
+                      }
+                    </div>
+                    @if (puedeEliminar(actividad)) {
+                      <button class="btn btn-sm btn-outline-danger" type="button"
+                        (click)="eliminar(actividad)" title="Eliminar actividad">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="text-body-secondary mb-0">Todavía no hay actividades publicadas para este curso.</p>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+</section>

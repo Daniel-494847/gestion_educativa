@@ -14,6 +14,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { Observable } from 'rxjs';
 import { RolUsuario } from '../../models/academico.model';
 import { FirebaseService } from '../services/firebase.service';
+import { normalizarRol } from '../utils/roles.util';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -43,18 +44,17 @@ export class AuthService {
   }
 
   async obtenerRol(usuario: User): Promise<RolUsuario | null> {
-    const resultado = await getIdTokenResult(usuario);
-    const rolClaim = resultado.claims['rol'];
-    if (rolClaim === 'administrador' || rolClaim === 'maestro') {
-      return rolClaim;
-    }
+    // El perfil de Firestore manda: el administrador puede cambiar roles desde el sistema
+    // sin depender de Cloud Functions ni de la renovación de claims de Authentication.
     try {
       const perfil = await getDoc(doc(this.firebase.db, 'usuarios', usuario.uid));
-      const rolPerfil = perfil.data()?.['rol'];
-      return rolPerfil === 'administrador' || rolPerfil === 'maestro' ? rolPerfil : null;
+      const rolPerfil = normalizarRol(perfil.data()?.['rol']);
+      if (rolPerfil) return rolPerfil;
     } catch {
-      return null;
+      // Si no se puede leer el perfil, se intenta con el claim del token.
     }
+    const resultado = await getIdTokenResult(usuario);
+    return normalizarRol(resultado.claims['rol']);
   }
 
   async enviarRecuperacion(correo: string): Promise<void> {

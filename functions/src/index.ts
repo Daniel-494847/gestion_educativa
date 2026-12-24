@@ -620,6 +620,9 @@ interface EliminarDocenteData {
   uid: string;
 }
 
+// Alternativa opcional para borrar también la cuenta de Authentication desde la app;
+// requiere plan Blaze. Sin Cloud Functions, la app borra el perfil en Firestore y la
+// cuenta de acceso se elimina con scripts/eliminar-docente.mjs o Firebase Console.
 export const eliminarDocente = onCall<EliminarDocenteData>(
   { enforceAppCheck: false },
   async (solicitud) => {

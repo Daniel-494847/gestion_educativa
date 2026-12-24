@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { adminGuard } from './core/guards/admin.guard';
+import { adminODirectorGuard } from './core/guards/director.guard';
+import { rutaGuard } from './core/guards/ruta.guard';
 
 export const routes: Routes = [
   {
@@ -38,6 +40,8 @@ export const routes: Routes = [
       },
       {
         path: 'estudiantes',
+        canActivate: [rutaGuard],
+        data: { ruta: 'estudiantes' },
         loadComponent: () =>
           import('./features/estudiantes/estudiantes.component').then(
             (modulo) => modulo.EstudiantesComponent,
@@ -45,6 +49,8 @@ export const routes: Routes = [
       },
       {
         path: 'asistencia',
+        canActivate: [rutaGuard],
+        data: { ruta: 'asistencia' },
         loadComponent: () =>
           import('./features/asistencia/asistencia.component').then(
             (modulo) => modulo.AsistenciaComponent,
@@ -52,6 +58,8 @@ export const routes: Routes = [
       },
       {
         path: 'evaluacion',
+        canActivate: [rutaGuard],
+        data: { ruta: 'evaluacion' },
         loadComponent: () =>
           import('./features/evaluacion/evaluacion.component').then(
             (modulo) => modulo.EvaluacionComponent,
@@ -59,14 +67,50 @@ export const routes: Routes = [
       },
       {
         path: 'informes',
+        canActivate: [rutaGuard],
+        data: { ruta: 'informes' },
         loadComponent: () =>
           import('./features/informes/informes.component').then(
             (modulo) => modulo.InformesComponent,
           ),
       },
       {
-        path: 'docentes',
+        path: 'registro-oficial',
+        canActivate: [rutaGuard],
+        data: { ruta: 'registro' },
+        loadComponent: () =>
+          import('./features/registro-oficial/registro-oficial.component').then(
+            (modulo) => modulo.RegistroOficialComponent,
+          ),
+      },
+      {
+        path: 'actividades',
+        canActivate: [rutaGuard],
+        data: { ruta: 'actividades' },
+        loadComponent: () =>
+          import('./features/actividades/actividades.component').then(
+            (modulo) => modulo.ActividadesComponent,
+          ),
+      },
+      {
+        path: 'materias',
         canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/materias/materias.component').then(
+            (modulo) => modulo.MateriasComponent,
+          ),
+      },
+      {
+        path: 'colegios',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/colegios/colegios.component').then(
+            (modulo) => modulo.ColegiosComponent,
+          ),
+      },
+      {
+        path: 'docentes',
+        canActivate: [adminODirectorGuard],
         loadComponent: () =>
           import('./features/docentes/docentes.component').then(
             (modulo) => modulo.DocentesComponent,
@@ -74,6 +118,8 @@ export const routes: Routes = [
       },
       {
         path: 'configuracion',
+        canActivate: [rutaGuard],
+        data: { ruta: 'configuracion' },
         loadComponent: () =>
           import('./features/configuracion/configuracion.component').then(
             (modulo) => modulo.ConfiguracionComponent,

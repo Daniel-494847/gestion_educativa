@@ -89,12 +89,20 @@ export class PerfilComponent {
   nombre(): string {
     return (
       this.perfil()?.nombre?.trim() ||
-      (this.rol() === 'administrador' ? 'Administrador' : 'Docente')
+      (this.rol() === 'administrador'
+        ? 'Administrador'
+        : this.rol() === 'director'
+          ? 'Director(a)'
+          : 'Docente')
     );
   }
 
   nombreRol(): string {
-    return this.rol() === 'administrador' ? 'Administrador del sistema' : 'Docente';
+    return this.rol() === 'administrador'
+      ? 'Administrador del sistema'
+      : this.rol() === 'director'
+        ? 'Director(a) de unidad educativa'
+        : 'Docente';
   }
 
   inicial(): string {

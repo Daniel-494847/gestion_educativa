@@ -1,0 +1,47 @@
+<section class="container py-4">
+  <div class="text-center mb-4">
+    <span class="d-inline-flex align-items-center justify-content-center rounded-3 bg-success text-white p-3 mb-3">
+      <i class="bi bi-mortarboard-fill fs-4"></i>
+    </span>
+    <p class="small text-uppercase text-success fw-semibold mb-1">Registro Pedagógico</p>
+    <h1 class="h3 fw-bold mb-1">Elige tu curso</h1>
+    <p class="text-body-secondary mb-0">
+      Selecciona un curso (y materia, cuando corresponda) para acceder al menú y a la información asignada.
+    </p>
+  </div>
+
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+
+  @if (cargando()) {
+    <div class="text-center py-5">
+      <div class="spinner-border text-success" role="status"></div>
+      <p class="small text-body-secondary mt-2">Cargando tus asignaciones…</p>
+    </div>
+  } @else if (porColegio().length) {
+    @for (grupo of porColegio(); track grupo.nombre) {
+      <div class="card shadow-sm mb-3">
+        <div class="card-body">
+          <h2 class="h6 fw-bold mb-3"><i class="bi bi-building me-2"></i>{{ grupo.nombre }}</h2>
+          <div class="row g-2">
+            @for (opcion of grupo.opciones; track opcion.clave) {
+              <div class="col-12 col-sm-6 col-lg-4">
+                <button class="btn btn-outline-primary w-100 h-100 text-start p-3 d-flex align-items-center gap-2"
+                  type="button" (click)="elegir(opcion)">
+                  <i class="bi bi-box-arrow-in-right fs-5"></i>
+                  <span>
+                    <strong class="d-block">{{ opcion.etiquetaCurso }}</strong>
+                    <small class="d-block text-body-secondary">{{ opcion.materiaNombre }}</small>
+                  </span>
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  } @else {
+    <div class="alert alert-warning text-center">
+      No tienes cursos asignados todavía. Solicita al administrador o director que te asigne un curso y sus materias.
+    </div>
+  }
+</section>

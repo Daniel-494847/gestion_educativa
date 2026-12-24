@@ -1,0 +1,260 @@
+<section class="container-fluid p-0">
+  <div class="mb-4">
+    <p class="small text-uppercase text-success fw-semibold mb-1">ADMINISTRACIÓN DEL SISTEMA</p>
+    <h1 class="h3 fw-bold mb-1">{{ modoSeleccion() ? 'Elige un colegio para comenzar' : 'Colegios' }}</h1>
+    <p class="text-body-secondary mb-0">
+      @if (modoSeleccion()) {
+        Selecciona la unidad educativa con la que trabajarás. Después se mostrará el menú completo del sistema.
+      } @else {
+        Registra unidades educativas, añade sus cursos y consulta las ya creadas. Los datos aparecerán en los reportes oficiales.
+      }
+    </p>
+  </div>
+
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+  @if (aviso()) { <div class="alert alert-success" role="status">{{ aviso() }}</div> }
+
+  <div class="row g-3">
+    <div class="col-12 col-xl-7">
+      <section class="card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-1">Añadir colegio</h2>
+              <p class="small text-body-secondary mb-0">Completa los datos de la unidad educativa.</p>
+            </div>
+            <i class="bi bi-building-add text-primary fs-5"></i>
+          </div>
+          <form [formGroup]="formulario" (ngSubmit)="crearColegio()">
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label" for="colegio-nombre">Nombre de la unidad educativa *</label>
+                <input id="colegio-nombre" class="form-control" formControlName="nombre" placeholder="U.E. Oscar Alfaro">
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="colegio-sie">Código SIE *</label>
+                <input id="colegio-sie" class="form-control" formControlName="sie">
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="colegio-departamento">Departamento *</label>
+                <input id="colegio-departamento" class="form-control" formControlName="departamento">
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="colegio-distrito">Distrito *</label>
+                <input id="colegio-distrito" class="form-control" formControlName="distrito">
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="colegio-turno">Turno *</label>
+                <select id="colegio-turno" class="form-select" formControlName="turno">
+                  <option>Mañana</option><option>Tarde</option><option>Noche</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="colegio-nivel">Nivel educativo *</label>
+                <select id="colegio-nivel" class="form-select" formControlName="nivel">
+                  <option>Primaria</option><option>Secundaria</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="colegio-dependencia">Dependencia</label>
+                <input id="colegio-dependencia" class="form-control" formControlName="dependencia">
+              </div>
+              <div class="col-12">
+                <div class="border rounded p-3 bg-body-tertiary">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <span class="small fw-semibold">Campos, áreas y materias por defecto · {{ nivelFormulario() }}</span>
+                    <span class="badge rounded-pill text-bg-success">{{ materiasPorDefecto().length }} materias</span>
+                  </div>
+                  <p class="small text-body-secondary mb-2">
+                    Se guardan automáticamente en la base de datos al crear el colegio y aparecen por defecto en las materias y en el registro oficial.
+                  </p>
+                  <div class="row g-2">
+                    @for (campo of camposDelNivel; track campo) {
+                      <div class="col-12 col-lg-6">
+                        <div class="small fw-semibold text-success">{{ campo }}</div>
+                        <ul class="small mb-0 ps-3">
+                          @for (materia of materiasDelCampo(campo); track materia.codigo) {
+                            <li>{{ materia.nombre }}</li>
+                          }
+                        </ul>
+                      </div>
+                    }
+                  </div>
+                  <div class="mt-3">
+                    <span class="small fw-semibold d-block mb-1">Áreas que se guardarán en el colegio:</span>
+                    <div class="d-flex flex-wrap gap-2">
+                      @for (area of areasDelNivel(); track area) {
+                        <div class="form-check form-check-inline">
+                          <input class="form-check-input" type="checkbox" [id]="'area-' + $index"
+                            [checked]="areasSeleccionadas().includes(area)"
+                            (change)="alternarArea(area, $event)">
+                          <label class="form-check-label small" [for]="'area-' + $index">{{ area }}</label>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="colegio-director">Director/a</label>
+                <input id="colegio-director" class="form-control" formControlName="director">
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="colegio-escudo">Escudo (PNG, JPG o WEBP)</label>
+                <input id="colegio-escudo" type="file" class="form-control"
+                  accept="image/png,image/jpeg,image/webp" (change)="guardarEscudo($event)">
+                <div class="form-text">Se reduce a un máximo de 300 × 300 px y 150 KB.</div>
+                @if (escudo()) {
+                  <div class="d-flex align-items-center gap-2 mt-2">
+                    <img [src]="escudo()" alt="Vista previa del escudo" class="img-thumbnail" width="64" height="64">
+                    <span class="small text-body-secondary">Vista previa del escudo.</span>
+                  </div>
+                }
+              </div>
+            </div>
+            <button class="btn btn-primary mt-3" type="submit" [disabled]="formulario.invalid || guardando()">
+              @if (guardando()) {
+                <span class="spinner-border spinner-border-sm me-2"></span>Guardando…
+              } @else {
+                <i class="bi bi-plus-lg me-1"></i>Añadir colegio
+              }
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12 col-xl-5">
+      <section class="card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-1">Colegios registrados</h2>
+              <p class="small text-body-secondary mb-0">Elige un colegio para añadir cursos o eliminarlo.</p>
+            </div>
+            <span class="badge rounded-pill text-bg-success">{{ colegios().length }}</span>
+          </div>
+
+          @if (colegios().length) {
+            <div class="list-group list-group-flush">
+              @for (colegio of colegios(); track colegio.id) {
+                <div class="list-group-item px-0 py-3">
+                  <div class="d-flex align-items-start gap-3">
+                    @if (colegio.escudoBase64) {
+                      <img [src]="colegio.escudoBase64" [alt]="'Escudo de ' + colegio.nombre" class="img-thumbnail flex-shrink-0" width="48" height="48">
+                    } @else {
+                      <span class="d-inline-flex align-items-center justify-content-center rounded bg-primary-subtle text-primary flex-shrink-0" style="width: 48px; height: 48px;">
+                        <i class="bi bi-building"></i>
+                      </span>
+                    }
+                    <div class="min-w-0 flex-grow-1">
+                      <strong class="d-block text-truncate">{{ colegio.nombre }}</strong>
+                      <small class="d-block text-body-secondary">
+                        {{ colegio.nivel || 'Sin nivel' }} · SIE {{ colegio.sie }} · {{ colegio.turno }}
+                      </small>
+                      <small class="d-block text-body-secondary">
+                        {{ colegio.departamento }}, {{ colegio.distrito }}
+                      </small>
+                      <div class="d-flex flex-wrap gap-2 mt-2">
+                        @if (modoSeleccion()) {
+                          <button class="btn btn-sm btn-primary" type="button"
+                            (click)="elegirColegio(colegio)">
+                            <i class="bi bi-box-arrow-in-right me-1"></i>Seleccionar colegio
+                          </button>
+                        } @else {
+                          <button class="btn btn-sm btn-outline-primary" type="button"
+                            (click)="seleccionarColegio(colegio.id)"
+                            [disabled]="guardandoCursos() || eliminandoId() === colegio.id">
+                            <i class="bi bi-mortarboard-plus me-1"></i>Añadir cursos
+                          </button>
+                          <button class="btn btn-sm btn-outline-danger" type="button"
+                            (click)="eliminarColegio(colegio)"
+                            [disabled]="guardando() || eliminandoId() === colegio.id">
+                            @if (eliminandoId() === colegio.id) {
+                              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            } @else {
+                              <i class="bi bi-trash me-1"></i>
+                            }
+                            Eliminar
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="text-body-secondary mb-0">Todavía no hay colegios registrados.</p>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+
+  @if (colegioSeleccionado(); as colegio) {
+    <section id="panel-cursos" class="card shadow-sm mt-3">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <h2 class="h5 fw-bold mb-1">Añadir cursos · {{ colegio.nombre }}</h2>
+            <p class="small text-body-secondary mb-0">
+              Por defecto se seleccionan 1 A, 1 B hasta 6 A y 6 B. Los cursos ya existentes se omiten.
+            </p>
+          </div>
+          <button class="btn btn-sm btn-outline-secondary" type="button"
+            (click)="colegioSeleccionadoId.set('')" [disabled]="guardandoCursos()">
+            Cerrar
+          </button>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="cursos-gestion">Gestión</label>
+            <input id="cursos-gestion" type="number" class="form-control" min="2000" max="2100"
+              [value]="gestion()" (change)="cambiarGestion($event)">
+          </div>
+          <div class="col-12 col-md-8">
+            <label class="form-label" for="cursos-docente">Docente asignado (opcional)</label>
+            <select id="cursos-docente" class="form-select" [value]="maestroUid()"
+              (change)="cambiarDocente($event)">
+              <option value="">Sin asignar</option>
+              @for (docente of docentesDisponibles(); track docente.uid) {
+                <option [value]="docente.uid">{{ docente.nombre }} · {{ docente.correo }}</option>
+              }
+            </select>
+            <div class="form-text">Se asigna a todos los cursos nuevos seleccionados. Puedes cambiarlo después al crear cursos individuales en <a routerLink="/configuracion">Configuración</a>.</div>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          @for (item of plantillaCursos(); track item.clave) {
+            <div class="col-6 col-sm-4 col-lg-3 col-xl-2">
+              <div class="form-check border rounded p-2" [class.bg-light]="item.existe">
+                <input class="form-check-input" type="checkbox" [id]="'curso-' + item.clave"
+                  [checked]="seleccionados().includes(item.clave)"
+                  [disabled]="item.existe || guardandoCursos()"
+                  (change)="alternarCurso(item.clave, $event)">
+                <label class="form-check-label w-100" [for]="'curso-' + item.clave">
+                  <strong>{{ item.etiqueta }}</strong>
+                  @if (item.existe) {
+                    <small class="d-block text-body-secondary">Ya existe</small>
+                  }
+                </label>
+              </div>
+            </div>
+          }
+        </div>
+
+        <button class="btn btn-primary" type="button" (click)="crearCursosSeleccionados()"
+          [disabled]="guardandoCursos() || !seleccionados().length">
+          @if (guardandoCursos()) {
+            <span class="spinner-border spinner-border-sm me-2"></span>Creando cursos…
+          } @else {
+            <i class="bi bi-plus-lg me-1"></i>Crear cursos seleccionados
+          }
+        </button>
+      </div>
+    </section>
+  }
+</section>

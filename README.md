@@ -1,152 +1,72 @@
 # Registro Pedagógico Web
 
-Aplicación para gestionar cursos, estudiantes, asistencia y evaluación con Angular, TypeScript, Bootstrap 5 y Firebase. La interfaz está en español y usa Bootstrap para todos los estilos visuales; el único CSS propio es el formato de impresión.
+Aplicación para gestionar colegios, cursos, materias, docentes, estudiantes, asistencia, evaluación y el **Registro pedagógico oficial** con Angular, TypeScript, Bootstrap 5 y Firebase (plan Spark, sin Cloud Functions). La interfaz está en español.
 
 ## Arquitectura
 
 ```text
 src/app/
 ├── core/
-│   ├── auth/                 # sesión Firebase y roles de custom claims
-│   ├── guards/               # rutas autenticadas y de administrador
-│   └── services/             # Firebase, Firestore, curso activo y cálculos puros
+│   ├── auth/                 # sesión Firebase y lectura del rol desde usuarios/{uid}
+│   ├── guards/               # rutas autenticadas, por rol y por menú asignado
+│   ├── services/             # Firebase, Firestore, colegio/curso/materia activos
+│   └── utils/                # roles, rutas del menú, cursos y currículo por defecto
 ├── features/
 │   ├── auth/                 # ingreso y recuperación de contraseña
-│   ├── perfil/               # datos del docente y cursos asignados
-│   ├── docentes/             # alta de cuentas docentes (solo administrador)
+│   ├── colegios/             # alta, selección y eliminación de unidades educativas
+│   ├── seleccion-colegio/    # primera pantalla del director
+│   ├── seleccion-curso/      # primera pantalla del docente (curso + materia)
+│   ├── docentes/             # alta de usuarios, asignación de cursos/materias y rutas
+│   ├── materias/             # alta y edición de materias (solo administrador)
+│   ├── registro-oficial/     # registro pedagógico de 10 pestañas y cálculos
+│   ├── actividades/          # publicación de enlaces y actividades por curso/materia
+│   ├── perfil/               # datos del usuario y contextos activos
 │   ├── dashboard/            # panel y estado de trimestres
 │   ├── estudiantes/          # lista, alta, edición y retiro
 │   ├── asistencia/           # marcas mensuales
 │   ├── evaluacion/           # criterios y notas por área/trimestre
 │   ├── informes/             # centralizador, resumen por estudiante y estadística
-│   └── configuracion/        # colegios, cursos, dimensiones y bloqueos
-├── layout/                   # navegación y selector de curso
+│   └── configuracion/        # cursos, dimensiones y bloqueos
+├── layout/                   # navegación condicional según rol y selección
 └── models/                   # tipos de dominio
 
-functions/src/                # validación de escritura y auditoría en servidor
-firestore.rules               # autorización y bloqueos del lado servidor
+firestore.rules               # autorización por rol, colegio, curso y asignación
+scripts/                      # utilidades opcionales con Admin SDK
 ```
 
-Las rutas de cada módulo se cargan de forma diferida. `CalculosService` no accede a Firebase y concentra los promedios, estados, asistencia y ranking.
+## Roles y acceso (sin Blaze)
 
-## Requisitos
+Los roles viven en `usuarios/{uid}.rol` y se gestionan desde la propia aplicación:
 
-- Node.js 22 o superior.
-- Proyecto Firebase `gestioneducativa-9f77f`.
-- Firebase CLI instalado y autenticado.
-- Firebase Authentication con el proveedor correo/contraseña habilitado.
-- Firestore creado en modo producción.
-- Clave de sitio de reCAPTCHA v3 para App Check.
+- **administrador**: acceso total; primero elige el colegio y luego ve el menú completo.
+- **director**: toda la información de su unidad educativa; primero elige su colegio.
+- **docente**: solo los cursos y materias asignados; primero elige el curso y la materia, y luego ve `estudiantes`, `evaluacion`, `asistencia`, `informes`, `reportes`, `registro` y `actividades` (rutas editables al crear/editar al docente).
 
-La configuración web de Firebase se encuentra en `src/environments/environment.ts`. Es una configuración pública del cliente; las reglas de Firestore, las custom claims y App Check son los controles de acceso.
+`AuthService.obtenerRol` prioriza el documento de perfil sobre una eventual custom claim (`rol`), y normaliza valores antiguos (`maestro` → `docente`, `Director` → `director`). No se requieren Cloud Functions ni custom claims para operar.
 
-`appCheckSiteKey` es opcional. Si configuras App Check (reCAPTCHA v3), el cliente lo inicializará automáticamente. La app funciona sin Blaze/Cloud Functions: evaluación y asistencia se guardan en Firestore y se validan con `firestore.rules`.
+## Currículo por defecto al crear un colegio
 
-## Preparar usuarios y datos
+Al crear una unidad educativa se guardan en Firestore los **4 campos curriculares** y las **áreas** del nivel elegido, y se crean (sin duplicados) las **materias oficiales** en la colección `materias`:
 
-1. Crea la primera cuenta de administrador en Firebase Authentication y asígnale la custom claim `rol: "administrador"` con Firebase Admin SDK. La contraseña nunca se guarda en Firestore.
-2. Crea el perfil `usuarios/{uid}` del administrador con `nombre`, `correo`, `rol` y `colegios`. El `rol` de este documento es informativo; la autorización utiliza la custom claim.
-3. Ingresa como administrador, crea los colegios indicando si son de nivel **Primaria** o **Secundaria**, y sus cursos.
-4. Crea las cuentas de los docentes desde **Docentes**. La aplicación crea el usuario en Authentication, asigna la custom claim `rol: "maestro"` y guarda su perfil con los colegios permitidos.
-5. En Configuración, al crear un curso, selecciona el colegio y el **docente asignado**. Un docente puede tener varios cursos o grados.
-6. Agrega estudiantes. Los documentos RUDE y C.I. se guardan como texto.
+- **Primaria** (9 materias): Cosmos y Pensamiento → *Valores, Espiritualidades y Religiones*; Comunidad y Sociedad → *Comunicación y Lenguajes* (lectura, escritura y apoyos según grado/material), *Artes Plásticas y Visuales*, *Educación Musical*, *Educación Física y Deportes*, *Ciencias Sociales*; Vida, Tierra y Territorio → *Ciencias Naturales*; Ciencia, Tecnología y Producción → *Matemática*, *Técnica Tecnológica*.
+- **Secundaria** (14 materias): *Cosmovisiones, Filosofía y Psicología*, *Valores, Espiritualidad y Religiones*, *Comunicación y Lenguajes: Lengua Castellana y Lengua Originaria*, *Lengua Extranjera (inglés)*, *Ciencias Sociales*, *Educación Física y Deportes*, *Educación Musical*, *Artes Plásticas y Visuales*, *Ciencias Naturales: Biología – Geografía*, *Ciencias Naturales: Física*, *Ciencias Naturales: Química*, *Matemática*, *Técnica Tecnológica General* y *Técnica Tecnológica*.
 
-El SDK del cliente de Firebase no permite crear usuarios Auth sin cerrar la sesión del administrador, por eso la creación de la cuenta se hace por script local o en Firebase Console. La app guarda el perfil y los colegios permitidos.
+Esas áreas se aplican por defecto a los cursos creados para el colegio y aparecen en el formulario de materias y en la cabecera del registro oficial. Los cursos por defecto van de **1 A, 1 B hasta 6 A y 6 B**.
 
-El docente verá sus datos y únicamente los cursos asignados en **Mi perfil**. La selección de curso del panel se alimenta de esa lista y Firestore valida la asignación (`maestroUid`) en cada lectura y escritura.
+## Registro pedagógico oficial
 
-## Docentes
+La ruta `/registro-oficial` aparece en el menú recién después de seleccionar el curso. Respeta las 10 pestañas en orden (*Filiación, Asist. 1º T., Reg. 1º T., Asist. 2º T., Reg. 2º T., Asist. 3º T., Reg. 3º T., Cent. trim., Cent. anual, Estadísticas*), celdas combinadas y encabezados verticales/horizontales del formato de referencia (`formato/`, solo lectura). Calcula automáticamente asistencia (Ser), Saber, Hacer, Autoevaluación, promedio trimestral, situación (≥51 PROMOVIDO), promedio anual, observaciones, temas avanzados y estadísticas. Los datos se guardan en `colegios/{colegioId}/cursos/{cursoId}/registroOficial/datos` protegidos por `firestore.rules`.
 
-La ruta `/docentes` está protegida con `adminGuard` y solo aparece en la navegación del administrador. Sirve para **registrar el perfil** de un docente (UID de Authentication, nombre, correo y colegios permitidos) y para consultar sus cursos asignados.
-
-### Opción A: script local (recomendada)
-
-Con una clave de servicio de Firebase Admin SDK:
-
-```bash
-$env:GOOGLE_APPLICATION_CREDENTIALS="C:\ruta\service-account.json"
-node scripts/crear-docente.mjs --nombre "Ana Pérez" --correo ana@colegio.edu.bo --clave "Secreta123" --colegios idColegio1,idColegio2
-```
-
-El script crea el usuario en Authentication, asigna `rol: "maestro"` y guarda el perfil en Firestore.
-
-### Opción B: manual
-
-1. Crea el usuario en Firebase Console > Authentication.
-2. Asigna la custom claim `rol: "maestro"` con Admin SDK.
-3. En `/docentes`, pega el UID, completa los datos y guarda el perfil.
-
-Para asignar cursos, abre **Configuración → Crear curso**, elige el colegio y selecciona el docente.
-
-Ejemplo orientativo para asignar claims con Admin SDK:
-
-```ts
-await getAuth().setCustomUserClaims(uid, { rol: 'administrador' });
-await getFirestore().doc(`usuarios/${uid}`).set({
-  nombre: 'Administrador',
-  correo,
-  rol: 'administrador',
-  colegios: [],
-});
-```
-
-Después de cambiar custom claims, el usuario debe volver a iniciar sesión para renovar su token.
-
-## Informes
-
-La ruta `/informes` reúne los resultados del curso activo en tres vistas:
-
-- **Centralizador:** notas por área y trimestre, promedio anual y ranking.
-- **Resumen por estudiante:** promedio general, áreas aprobadas, porcentaje de asistencia, faltas, atrasos, licencias y llamadas de atención de cada estudiante.
-- **Estadística:** distribución de estudiantes por estado y género.
-
-El resumen por estudiante incluye una ficha individual con la tabla de notas, el consolidado de asistencia de todos los meses registrados y el historial de llamadas de atención. Desde la misma ficha, el administrador o el docente del curso puede registrar una llamada indicando fecha, motivo, gravedad y detalle.
-
-Todos los informes disponen de **Vista previa**, **Descargar** (archivo HTML autocontenido listo para abrir o imprimir) e **Imprimir / Guardar PDF**. La vista previa permite cambiar la orientación de la hoja entre vertical y horizontal.
-
-Las llamadas de atención se guardan en la subcolección `colegios/{colegioId}/cursos/{cursoId}/llamadasAtencion` y solo pueden leerlas o registrarlas el administrador y el docente asignado al curso. No se guardan datos disciplinarios fuera de esa subcolección.
-
-## Recuperación de contraseña
-
-El acceso permite enviar un enlace de restablecimiento desde `Recuperar contraseña`. Firebase Authentication muestra el código en el enlace y la aplicación pide la nueva contraseña en la ruta `/restablecer`.
-
-Para que el enlace regrese a la aplicación, el dominio desde donde se publica (por ejemplo, `gestioneducativa-9f77f.web.app`) debe estar en **Firebase Console → Authentication → Settings → Authorized domains**. En desarrollo también debe estar autorizado `localhost`. Las plantillas de correo se personalizan en la misma sección de Authentication.
-
-## Desarrollo y pruebas
+## Desarrollo y despliegue
 
 ```bash
 npm install
 npm start
 npm test -- --watch=false
 npm run build
-
-npm --prefix functions install
-npm --prefix functions run build
-```
-
-La aplicación inicia en `http://localhost:4200`. Sin sesión autenticada no se muestran datos. Las credenciales y los perfiles se administran en Firebase; no hay un usuario de demostración ni datos de menores de prueba.
-
-## Seguridad y despliegue
-
-- `authGuard` valida sesión y custom claim; `adminGuard` protege Configuración y Docentes.
-- `firestore.rules` deniega por defecto, limita colegios/cursos por rol y evita que maestros escriban directamente evaluaciones.
-- La creación de cuentas docentes puede hacerse con el script local `scripts/crear-docente.mjs` (Firebase Admin SDK) o manualmente en Firebase Console + registro de perfil en `/docentes`.
-- La evaluación y asistencia se guardan en Firestore y son validadas por `firestore.rules` (asignación del docente, trimestre abierto y estructura esperada).
-- La configuración, los roles y el estado de los trimestres se escriben solo por administradores.
-- Las llamadas de atención solo son visibles para el administrador y el docente del curso; su creación se valida en `firestore.rules`.
-- El escudo acepta PNG/JPG/WEBP, se reduce a 300 × 300 y no supera 150 KB.
-- Las cabeceras de Hosting incluyen CSP, `X-Frame-Options` y `X-Content-Type-Options`.
-- Antes de desplegar, revisa dependencias con `npm audit` y habilita App Check para las APIs correspondientes.
-
-```bash
-npm run build
 firebase deploy --only firestore:rules,hosting
 ```
 
-Firebase CLI necesita una cuenta con permisos sobre el proyecto. El archivo `.firebaserc` selecciona el proyecto, pero no contiene credenciales de despliegue. (Si en el futuro usas Cloud Functions, requieren plan Blaze).
+La aplicación inicia en `http://localhost:4200`. No hay datos ni usuarios de demostración: el primer administrador se crea en Firebase Authentication y se le asigna `usuarios/{uid}` con `rol: 'administrador'` y `colegios: []`; desde la app se crean colegios, cursos, materias y demás usuarios.
 
-Si modificas solo las reglas o la aplicación web, puedes desplegar únicamente esas partes:
-
-```bash
-firebase deploy --only firestore:rules,hosting
-```
+La eliminación de docentes se hace desde `/docentes` (borra el perfil y revoca el acceso con `firestore.rules`). La cuenta de Authentication se elimina en Firebase Console o, opcionalmente, con `scripts/eliminar-docente.mjs` usando Admin SDK.

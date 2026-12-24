@@ -1,18 +1,23 @@
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { serverTimestamp } from 'firebase/firestore';
 import { AuthService } from '../../core/auth/auth.service';
+import { ColegioActivoService } from '../../core/services/colegio-activo.service';
 import { CursoActualService } from '../../core/services/curso-actual.service';
 import { DatosService } from '../../core/services/datos.service';
+import {
+  GRADOS_POR_DEFECTO,
+  areasPorDefecto,
+  configuracionPorDefecto,
+} from '../../core/utils/curso.util';
 import {
   Colegio,
   ConfigCurso,
   Curso,
   DimensionConfig,
-  NivelEducativo,
   Trimestre,
   UsuarioDocente,
 } from '../../models/academico.model';
@@ -31,6 +36,7 @@ export class ConfiguracionComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder);
   readonly cursoActual = inject(CursoActualService);
+  readonly colegioActivo = inject(ColegioActivoService);
   readonly colegios = signal<Colegio[]>([]);
   readonly docentes = signal<UsuarioDocente[]>([]);
   readonly dimensiones = signal<ConfigCurso['dimensiones']>({
@@ -42,7 +48,6 @@ export class ConfiguracionComponent {
   readonly notaMinima = signal(51);
   readonly areas = signal<string[]>([]);
   readonly meses = signal<string[]>([]);
-  readonly escudo = signal('');
   readonly aviso = signal('');
   readonly error = signal('');
   readonly guardando = signal(false);
@@ -54,36 +59,21 @@ export class ConfiguracionComponent {
     { id: 'hacer', nombre: 'HACER' },
     { id: 'auto', nombre: 'AUTOEVALUACIÓN' },
   ];
-  readonly formularioColegio = this.formBuilder.nonNullable.group({
-    nombre: ['', [Validators.required, Validators.maxLength(120)]],
-    sie: ['', [Validators.required, Validators.maxLength(30)]],
-    departamento: ['Tarija', Validators.required],
-    distrito: ['Bermejo', Validators.required],
-    turno: ['Mañana', Validators.required],
-    dependencia: ['Fiscal'],
-    nivel: ['Primaria' as NivelEducativo, Validators.required],
-    director: [''],
-  });
   readonly formularioCurso = this.formBuilder.nonNullable.group({
     colegioId: ['', Validators.required],
     grado: ['Primero', Validators.required],
     paralelo: ['A', [Validators.required, Validators.maxLength(4)]],
     nivel: ['Primaria', Validators.required],
     gestion: [2026, [Validators.required, Validators.min(2000), Validators.max(2100)]],
-    maestroUid: ['', Validators.required],
+    maestroUid: [''],
   });
-  readonly grados = ['Primero', 'Segundo', 'Tercero', 'Cuarto', 'Quinto', 'Sexto'];
-  readonly areasIniciales = [
-    'Comunicación y Lenguajes',
-    'Ciencias Sociales',
-    'Educación Física y Deportes',
-    'Educación Musical',
-    'Artes Plásticas y Visuales',
-    'Matemática',
-    'Técnica Tecnológica',
-    'Ciencias Naturales',
-    'Valores, Espiritualidad y Religiones',
-  ];
+  readonly grados = GRADOS_POR_DEFECTO;
+  readonly areasIniciales = computed(() => {
+    const colegio = this.colegios().find(
+      (item) => item.id === this.formularioCurso.controls.colegioId.value,
+    );
+    return colegio?.areas?.length ? colegio.areas : areasPorDefecto(colegio?.nivel ?? 'Primaria');
+  });
 
   constructor() {
     void this.cargarRol();
@@ -117,16 +107,22 @@ export class ConfiguracionComponent {
     if (!usuario) return;
     const rol = await this.auth.obtenerRol(usuario);
     const administrador = rol === 'administrador';
-    this.esAdministrador.set(administrador);
-    if (!administrador) return;
+    const director = rol === 'director';
+    this.esAdministrador.set(administrador || director);
+    if (!administrador && !director) return;
+    const activo = this.colegioActivo.colegio();
     this.datos
       .observarColegios()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (colegios) => {
-          this.colegios.set(colegios);
-          if (!this.formularioCurso.controls.colegioId.value && colegios[0]) {
-            this.formularioCurso.controls.colegioId.setValue(colegios[0].id);
+          const visibles = director && activo
+            ? colegios.filter((colegio) => colegio.id === activo.id)
+            : colegios;
+          this.colegios.set(visibles);
+          const inicial = activo?.id ?? visibles[0]?.id ?? '';
+          if (!this.formularioCurso.controls.colegioId.value && inicial) {
+            this.formularioCurso.controls.colegioId.setValue(inicial);
           }
         },
         error: () => this.error.set('No se pudieron cargar los colegios.'),
@@ -136,7 +132,7 @@ export class ConfiguracionComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (usuarios) =>
-          this.docentes.set(usuarios.filter((usuario) => usuario.rol === 'maestro')),
+          this.docentes.set(usuarios.filter((usuario) => usuario.rol === 'docente')),
         error: () => this.error.set('No se pudo cargar la lista de docentes.'),
       });
   }
@@ -280,61 +276,6 @@ export class ConfiguracionComponent {
     }
   }
 
-  async guardarEscudo(evento: Event): Promise<void> {
-    if (!(evento.target instanceof HTMLInputElement)) return;
-    const archivo = evento.target.files?.[0];
-    if (!archivo) return;
-    const tiposPermitidos = ['image/png', 'image/jpeg', 'image/webp'];
-    if (!tiposPermitidos.includes(archivo.type)) {
-      this.error.set('El escudo debe ser una imagen PNG, JPG o WEBP.');
-      evento.target.value = '';
-      return;
-    }
-    try {
-      const base64 = await this.reducirImagen(archivo);
-      if (base64.length > 150 * 1024) {
-        this.error.set('La imagen reducida supera el límite de 150 KB.');
-        return;
-      }
-      this.escudo.set(base64);
-      this.error.set('');
-      this.aviso.set('Vista previa lista. Guarda el escudo para aplicarlo al colegio.');
-    } catch {
-      this.error.set('No se pudo procesar la imagen seleccionada.');
-    }
-  }
-
-  async crearColegio(): Promise<void> {
-    if (this.formularioColegio.invalid || this.guardando()) return;
-    this.guardando.set(true);
-    this.error.set('');
-    const datos = this.formularioColegio.getRawValue();
-    try {
-      const colegioId = await this.datos.crearColegio({
-        ...datos,
-        ...(this.escudo() ? { escudoBase64: this.escudo() } : {}),
-      });
-      this.formularioCurso.controls.colegioId.setValue(colegioId);
-      this.formularioCurso.controls.nivel.setValue(datos.nivel);
-      this.formularioColegio.reset({
-        nombre: '',
-        sie: '',
-        departamento: 'Tarija',
-        distrito: 'Bermejo',
-        turno: 'Mañana',
-        dependencia: 'Fiscal',
-        nivel: 'Primaria',
-        director: '',
-      });
-      this.escudo.set('');
-      this.aviso.set('El colegio se creó correctamente.');
-    } catch {
-      this.error.set('No se pudo crear el colegio. Verifica los permisos de administrador.');
-    } finally {
-      this.guardando.set(false);
-    }
-  }
-
   docentesDisponibles(): UsuarioDocente[] {
     const colegioId = this.formularioCurso.controls.colegioId.value;
     if (!colegioId) return [];
@@ -357,13 +298,9 @@ export class ConfiguracionComponent {
       nivel: datos.nivel,
       gestion: datos.gestion,
       maestroUid: datos.maestroUid.trim(),
+      docenteUids: [datos.maestroUid.trim()],
       archivado: false,
-      config: {
-        dimensiones: this.dimensionesPorDefecto(),
-        notaMinima: 51,
-        areas: [...this.areasIniciales],
-        meses: ['feb', 'mar', 'abr', 'may', 'jun', 'jul'],
-      },
+      config: configuracionPorDefecto(this.areasIniciales()),
       trimestres: {
         t1: { estado: 'abierto', cierre: null },
         t2: { estado: 'abierto', cierre: null },
@@ -378,42 +315,5 @@ export class ConfiguracionComponent {
     } finally {
       this.guardando.set(false);
     }
-  }
-
-  private reducirImagen(archivo: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const imagen = new Image();
-      const url = URL.createObjectURL(archivo);
-      imagen.onload = () => {
-        const escala = Math.min(1, 300 / Math.max(imagen.width, imagen.height));
-        const lienzo = document.createElement('canvas');
-        lienzo.width = Math.max(1, Math.round(imagen.width * escala));
-        lienzo.height = Math.max(1, Math.round(imagen.height * escala));
-        const contexto = lienzo.getContext('2d');
-        if (!contexto) {
-          URL.revokeObjectURL(url);
-          reject(new Error('No se pudo procesar la imagen.'));
-          return;
-        }
-        contexto.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
-        const resultado = lienzo.toDataURL(archivo.type, 0.88);
-        URL.revokeObjectURL(url);
-        resolve(resultado);
-      };
-      imagen.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('La imagen no se pudo abrir.'));
-      };
-      imagen.src = url;
-    });
-  }
-
-  private dimensionesPorDefecto(): ConfigCurso['dimensiones'] {
-    return {
-      ser: { max: 10, criterios: 2 },
-      saber: { max: 45, criterios: 6 },
-      hacer: { max: 40, criterios: 6 },
-      auto: { max: 5, criterios: 1 },
-    };
   }
 }

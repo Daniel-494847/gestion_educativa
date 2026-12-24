@@ -1,0 +1,754 @@
+<section class="container-fluid p-0 pb-5">
+  <div class="registro-barra-superior d-flex flex-wrap justify-content-between align-items-center gap-2 no-imprimir">
+    <div>
+      <p class="small text-uppercase text-success fw-semibold mb-1">REGISTRO PEDAGÓGICO OFICIAL</p>
+      <h1 class="h5 fw-bold mb-0">{{ pestanas[pestana()] }}</h1>
+      <p class="small text-body-secondary mb-0">
+        {{ cursoActual.curso()?.grado ?? '' }} {{ cursoActual.curso()?.paralelo ?? '' }} ·
+        Gestión {{ gestion() }} · Cálculos automáticos.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <a class="btn btn-sm btn-outline-primary" routerLink="/" title="Volver al panel principal">
+        <i class="bi bi-house-door me-1"></i>Inicio
+      </a>
+      <button class="btn btn-sm btn-outline-secondary" type="button" (click)="seleccionarPestana(0)"
+        [disabled]="pestana() === 0" title="Primera pestaña">
+        <i class="bi bi-skip-start"></i>
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" (click)="pestanaAnterior()"
+        [disabled]="pestana() === 0" title="Pestaña anterior">
+        <i class="bi bi-chevron-left"></i>
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" (click)="pestanaSiguiente()"
+        [disabled]="pestana() === pestanas.length - 1" title="Pestaña siguiente">
+        <i class="bi bi-chevron-right"></i>
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" type="button"
+        (click)="seleccionarPestana(pestanas.length - 1)"
+        [disabled]="pestana() === pestanas.length - 1" title="Última pestaña">
+        <i class="bi bi-skip-end"></i>
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" (click)="irAlInicio()"
+        title="Ir al inicio de la tabla">
+        <i class="bi bi-arrow-up-left me-1"></i>Ir al inicio
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" (click)="irAlFinal()"
+        title="Ir al final de la tabla">
+        <i class="bi bi-arrow-down-right me-1"></i>Ir al final
+      </button>
+      @if (esPestanaAsistencia()) {
+        <select class="form-select form-select-sm w-auto" aria-label="Fecha para marcar presente a todos"
+          [ngModel]="diaSeleccionado()" (ngModelChange)="diaSeleccionado.set($event)">
+          @for (fecha of fechasAsistenciaActual(); track $index; let d = $index) {
+            <option [ngValue]="d" [disabled]="!fecha">{{ fecha || 'Columna ' + (d + 1) }}</option>
+          }
+        </select>
+        <button class="btn btn-sm btn-outline-success" type="button" (click)="marcarPresentesATodos()"
+          [disabled]="!puedeMarcarPresentesATodos()">
+          <i class="bi bi-check2-all me-1"></i>Poner presente a todos
+        </button>
+      }
+      <button class="btn btn-sm btn-outline-secondary" type="button" (click)="irAFilaVacia()"
+        [disabled]="cargando()">
+        <i class="bi bi-person-plus me-1"></i>Ir a fila vacía
+      </button>
+      <select class="form-select form-select-sm w-auto" aria-label="Fila a eliminar"
+        [ngModel]="filaSeleccionada()" (ngModelChange)="seleccionarFila($event)">
+        <option [ngValue]="null">Seleccionar fila…</option>
+        @for (fila of model.estudiantes; track $index; let f = $index) {
+          <option [ngValue]="f">{{ f + 1 }} · {{ fila.apellidos || 'Sin estudiante' }}</option>
+        }
+      </select>
+      <button class="btn btn-sm btn-outline-danger" type="button" (click)="eliminarFilaSeleccionada()"
+        [disabled]="filaSeleccionada() === null">
+        <i class="bi bi-person-x me-1"></i>Eliminar fila
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" (click)="imprimir()"
+        [disabled]="cargando()">
+        <i class="bi bi-printer me-1"></i>Imprimir
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" (click)="descargarPdf()"
+        [disabled]="cargando()">
+        <i class="bi bi-file-earmark-pdf me-1"></i>Descargar PDF
+      </button>
+      <button class="btn btn-sm btn-primary" type="button" (click)="guardar()"
+        [disabled]="cargando() || guardando() || !sucio() || notasInvalidas()">
+        @if (guardando()) {
+          <span class="spinner-border spinner-border-sm me-1"></span>Guardando…
+        } @else {
+          <i class="bi bi-save me-1"></i>Guardar registro
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (error()) { <div class="alert alert-danger no-imprimir">{{ error() }}</div> }
+  @if (errorMarca()) { <div class="alert alert-warning no-imprimir">{{ errorMarca() }}</div> }
+  @if (notasInvalidas()) {
+    <div class="alert alert-danger no-imprimir" role="alert">Corrige las calificaciones inválidas antes de guardar.</div>
+  }
+  @if (aviso()) { <div class="alert alert-success no-imprimir">{{ aviso() }}</div> }
+  @if (pestana() === 0) {
+    <details class="no-imprimir mb-2">
+      <summary>Editar Campo (se hereda a las demás pestañas)</summary>
+      <label class="form-label mt-2" for="campo-filiacion">Campo</label>
+      <select id="campo-filiacion" class="form-select form-select-sm w-auto"
+        [(ngModel)]="model.cabecera['Campo']" (ngModelChange)="cambio()">
+        <option value=""></option>
+        @for (opcion of camposCabecera(); track opcion) {
+          <option [value]="opcion">{{ opcion }}</option>
+        }
+      </select>
+    </details>
+  }
+  @if (!cursoActual.curso()) {
+    <div class="alert alert-warning">Selecciona un curso para ver su registro oficial.</div>
+  } @else if (cargando()) {
+    <div class="text-center py-5"><div class="spinner-border text-success"></div></div>
+  } @else {
+  <div class="registro-preview">
+    <main #tablaScroll>
+      @if (pestana() > 1 && pestana() !== 2) { <h2>{{ pestanas[pestana()] }}</h2> }
+    @if (pestana() > 1 && pestana() !== 2) {
+      <div class="registro-cabecera" role="group" aria-label="Cabecera común">
+        @for (campo of campos; track campo) {
+          <div>
+            <strong>{{ campo }}</strong>
+            <span>{{ model.cabecera[campo] }}</span>
+          </div>
+        }
+      </div>
+    }
+    <div class="registro-scroll">
+      <!-- 1. Filiación: estructura y celdas combinadas exactas de vista_previa_registro.html -->
+      @if (pestana() === 0) {
+        <div class="filiacion-sheet">
+          <img class="escudo" [src]="escudoUrl()" alt="Escudo del colegio">
+          <table>
+            <colgroup>
+              <col style="width: 26px"><col style="width: 57px"><col style="width: 202px">
+              <col style="width: 28px"><col style="width: 89px"><col style="width: 38px">
+              <col style="width: 152px"><col style="width: 86px">
+            </colgroup>
+            <tbody>
+              <tr style="height: 33px"><td class="c0" colspan="8">REGISTRO DE DATOS PERSONALES DEL ESTUDIANTE</td></tr>
+              <tr style="height: 6px">@for (col of [0,1,2,3,4,5,6,7]; track col) { <td class="c1"></td> }</tr>
+              <tr style="height: 17px">
+                <td class="c2" colspan="3">UNIDAD EDUCATIVA:</td>
+                <td class="c3" colspan="4"><input aria-label="Unidad educativa" [(ngModel)]="model.cabecera['Unidad educativa']" (ngModelChange)="cambio()"></td>
+                <td class="c4" rowspan="2">TOTAL MASCULINO</td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c5" colspan="3">DIRECTOR(A):</td>
+                <td class="c6" colspan="4"><input aria-label="Director(a)" [(ngModel)]="model.cabecera['Director(a)']" (ngModelChange)="cambio()"></td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c5" colspan="3">MAESTRO(A):</td>
+                <td class="c6" colspan="4"><input aria-label="Maestro(a)" [(ngModel)]="model.cabecera['Maestro(a)']" (ngModelChange)="cambio()"></td>
+                <td class="c7" rowspan="2">{{ totalMasculino() }}</td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c5" colspan="3">NIVEL:</td>
+                <td class="c6" colspan="4"><input aria-label="Nivel" [(ngModel)]="model.cabecera['Nivel']" (ngModelChange)="cambio()"></td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c5" colspan="3">AREA:</td>
+                <td class="c6" colspan="4"><span aria-label="Área">{{ cursoActual.materia()?.nombre || model.cabecera['Área'] }}</span></td>
+                <td class="c8" rowspan="2">TOTAL FEMENINO</td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c5" colspan="3">GRADO:</td>
+                <td class="c6" colspan="4"><input aria-label="Grado" [(ngModel)]="model.cabecera['Grado']" (ngModelChange)="cambio()"></td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c5" colspan="3">PARALELO:</td>
+                <td class="c6" colspan="4"><input aria-label="Paralelo" [(ngModel)]="model.cabecera['Paralelo']" (ngModelChange)="cambio()"></td>
+                <td class="c9" rowspan="2">{{ totalFemenino() }}</td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c10" colspan="3">GESTION:</td>
+                <td class="c11" colspan="4"><input aria-label="Gestión" [(ngModel)]="model.cabecera['Gestión']" (ngModelChange)="cambio()"></td>
+              </tr>
+              <tr style="height: 6px">@for (col of [0,1,2,3,4,5,6]; track col) { <td class="c1"></td> }<td class="c12"></td></tr>
+              <tr style="height: 17px">
+                <td class="c13" rowspan="2">Nº</td>
+                <td class="c14" colspan="5">DATOS DEL ESTUDIANTE</td>
+                <td class="c14" colspan="2">DATOS PADRE/MADRE</td>
+              </tr>
+              <tr style="height: 43px">
+                <td class="c15">NÚMERO DE C.I.</td>
+                <td class="c16">APELLIDOS Y NOMBRES</td>
+                <td class="c17"><span style="display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg)">GENERO</span></td>
+                <td class="c15">FECHA DE NACIMIENTO</td>
+                <td class="c16"><span style="display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg)">EDAD</span></td>
+                <td class="c16">APELLIDOS Y NOMBRES</td>
+                <td class="c18">TELEFONO</td>
+              </tr>
+              @for (fila of model.estudiantes; track $index; let f = $index) {
+                <tr style="height: 17px" [attr.data-estudiante-index]="f">
+                  <td [class]="claseFiliacion(f, 0)">{{ f + 1 }}</td>
+                  <td [class]="claseFiliacion(f, 1)"><input aria-label="Número de C.I." [(ngModel)]="fila.ci" (ngModelChange)="cambio()"></td>
+                  <td [class]="claseFiliacion(f, 2)"><input aria-label="Apellidos y nombres" [(ngModel)]="fila.apellidos" (ngModelChange)="cambio()"></td>
+                  <td [class]="claseFiliacion(f, 3)">
+                    <select aria-label="Género" [(ngModel)]="fila.genero" (ngModelChange)="cambio()">
+                      <option value=""></option><option value="M">M</option><option value="F">F</option>
+                    </select>
+                  </td>
+                  <td [class]="claseFiliacion(f, 4)"><input aria-label="Fecha de nacimiento" type="date" [(ngModel)]="fila.fechaNac" (ngModelChange)="cambio()"></td>
+                  <td [class]="claseFiliacion(f, 5)">{{ edad(f) }}</td>
+                  <td [class]="claseFiliacion(f, 6)"><input aria-label="Apellidos y nombres del padre o madre" [(ngModel)]="fila.nombrePadre" (ngModelChange)="cambio()"></td>
+                  <td [class]="claseFiliacion(f, 7)"><input aria-label="Teléfono del padre o madre" [(ngModel)]="fila.telefonoPadre" (ngModelChange)="cambio()"></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <!-- 2. Asist. 1º T.: replica la tabla de 38 columnas de la vista previa. -->
+      @if (pestana() === 1) {
+        <div class="asistencia-sheet">
+          <table>
+            <colgroup>
+              <col style="width: 27px"><col style="width: 201px">
+              @for (columna of columnasAsistencia; track columna) { <col style="width: 17px"> }
+              @for (columna of [0, 1, 2, 3]; track columna) { <col style="width: 23px"> }
+              <col style="width: 26px">
+            </colgroup>
+            <tbody>
+              <tr style="height: 20px">
+                <td class="c30" colspan="38">
+                  REGISTRO DE ASISTENCIA NIVEL {{ model.cabecera['Nivel'] }}-{{ gestion() }}
+                </td>
+              </tr>
+              <tr style="height: 8px">
+                @for (columna of columnasHojaAsistencia; track columna) { <td class="c31"></td> }
+              </tr>
+              <tr style="height: 17px">
+                <td class="c32" colspan="2">UNIDAD EDUCATIVA:</td>
+                <td class="c33" colspan="27">{{ model.cabecera['Unidad educativa'] }}</td>
+                <td class="c34" colspan="9">GRADO:</td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c35" colspan="2">NIVEL:</td>
+                <td class="c36" colspan="27">{{ model.cabecera['Nivel'] }}</td>
+                <td class="c37" colspan="7" rowspan="2">{{ model.cabecera['Grado'] }}</td>
+                <td class="c38" colspan="2" rowspan="2">{{ model.cabecera['Paralelo'] }}</td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c35" colspan="2">DIRECTOR(A):</td>
+                <td class="c36" colspan="27">{{ model.cabecera['Director(a)'] }}</td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c35" colspan="2">MAESTRO(A):</td>
+                <td class="c39" colspan="27">{{ model.cabecera['Maestro(a)'] }}</td>
+                <td class="c40" colspan="9">PRIMER TRIMESTRE</td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c35" colspan="2">CAMPO:</td>
+                <td class="c36" colspan="27">{{ model.cabecera['Campo'] }}</td>
+                <td class="c41" colspan="5" rowspan="2">Del {{ fechaPeriodo(trimestres[0].inicio) }}</td>
+                <td class="c42" colspan="4" rowspan="2">Al {{ fechaPeriodo(trimestres[0].fin) }}</td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c43" colspan="2">AREA:</td>
+                <td class="c44" colspan="27">{{ cursoActual.materia()?.nombre || model.cabecera['Área'] }}</td>
+              </tr>
+              <tr style="height: 10px">
+                @for (columna of columnasHojaAsistencia; track columna) { <td class="c31"></td> }
+              </tr>
+              <tr style="height: 17px">
+                <td class="c45" rowspan="2">N°</td>
+                <td class="c46" rowspan="2">APELLIDOS Y NOMBRES</td>
+                <td class="c47" colspan="31">CONTROL DE ASISTENCIA TRIMESTRAL</td>
+                <td class="c48" rowspan="2"><span>ASISTIDOS(.)</span></td>
+                <td class="c48" rowspan="2"><span>LICENCIAS(L)</span></td>
+                <td class="c48" rowspan="2"><span>FALTAS(F)</span></td>
+                <td class="c48" rowspan="2"><span>ATRASOS(A)</span></td>
+                <td class="c49" rowspan="2"><span>TOTAL DIAS</span></td>
+              </tr>
+              <tr style="height: 78px">
+                @for (fecha of model.fechas[0]; track $index; let d = $index) {
+                  <td class="c50">
+                    <span><input aria-label="Fecha de asistencia {{ d + 1 }}"
+                      [(ngModel)]="model.fechas[0][d]" (ngModelChange)="cambio()"></span>
+                  </td>
+                }
+              </tr>
+              @for (fila of model.estudiantes; track $index; let f = $index) {
+                <tr style="height: 17px" [attr.data-estudiante-index]="f">
+                  <td class="c51">{{ f + 1 }}</td>
+                  <td class="c52">{{ fila.apellidos }}</td>
+                  @for (fecha of model.fechas[0]; track $index; let d = $index) {
+                    <td [class]="d >= 2 && d < 16 ? 'c54' : 'c53'">
+                      <input maxlength="1" aria-label="Asistencia {{ d + 1 }} de {{ fila.apellidos || 'fila ' + (f + 1) }}"
+                        [(ngModel)]="model.asistencia[0][f][d + '']"
+                        (ngModelChange)="cambiarMarca(0, f, d, $event)">
+                    </td>
+                  }
+                  @if (fila.apellidos.trim()) {
+                    <td class="c55">{{ totalAsistencia(0, f).asistidos || '' }}</td>
+                    <td class="c55">{{ totalAsistencia(0, f).licencias || '' }}</td>
+                    <td class="c55">{{ totalAsistencia(0, f).faltas || '' }}</td>
+                    <td class="c55">{{ totalAsistencia(0, f).atrasos || '' }}</td>
+                    <td class="c53">{{ totalAsistencia(0, f).totalDias || '' }}</td>
+                  } @else {
+                    <td class="c55"></td><td class="c55"></td><td class="c55"></td>
+                    <td class="c55"></td><td class="c53"></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+          <img class="escudo" [src]="escudoUrl()" alt="Escudo del colegio">
+        </div>
+      }
+
+      <!-- 4 y 6. Asist. 2º T. (17 fechas desde 12/05/2026) y 3º T. (13 desde 08/09/2026) -->
+      @for (trim of [1, 2]; track trim) {
+        @if (pestana() === trim * 2 + 1) {
+          <table>
+            <tr>
+              <th class="fijo" colspan="1" rowspan="2">Nº</th>
+              <th class="fijo fijo-n" colspan="1" rowspan="2">Apellidos y nombres</th>
+              <th [attr.colspan]="model.fechas[trim].length">Control de asistencia trimestral</th>
+              <th class="v" rowspan="2"><span>Asistidos (.)</span></th>
+              <th class="v" rowspan="2"><span>Licencias (L)</span></th>
+              <th class="v" rowspan="2"><span>Faltas (F)</span></th>
+              <th class="v" rowspan="2"><span>Atrasos (A)</span></th>
+              <th class="v" rowspan="2"><span>Total días</span></th>
+            </tr>
+            <tr>
+              @for (fecha of model.fechas[trim]; track $index) {
+                <th class="v"><span><input [(ngModel)]="model.fechas[trim][$index]"
+                  (ngModelChange)="cambio()"></span></th>
+              }
+            </tr>
+            @for (fila of model.estudiantes; track $index; let f = $index) {
+              <tr>
+                <td class="fijo">{{ f + 1 }}</td>
+                <td class="n fijo-n">{{ fila.apellidos }}</td>
+                @for (fecha of model.fechas[trim]; track $index; let d = $index) {
+                  <td><input maxlength="1" [(ngModel)]="model.asistencia[trim][f][d + '']"
+                    (ngModelChange)="cambiarMarca(trim, f, d, $event)"></td>
+                }
+                @if (fila.apellidos.trim()) {
+                  <td>{{ totalAsistencia(trim, f).asistidos }}</td>
+                  <td>{{ totalAsistencia(trim, f).licencias }}</td>
+                  <td>{{ totalAsistencia(trim, f).faltas }}</td>
+                  <td>{{ totalAsistencia(trim, f).atrasos }}</td>
+                  <td>{{ totalAsistencia(trim, f).totalDias }}</td>
+                } @else {
+                  <td></td><td></td><td></td><td></td><td></td>
+                }
+              </tr>
+            }
+          </table>
+        }
+      }
+
+      <!-- 3. Reg. 1º T.: estructura de 32 columnas de la vista previa oficial. -->
+      @if (pestana() === 2) {
+        <div class="registro-calificaciones-sheet">
+          <img class="escudo" [src]="escudoUrl()" alt="Escudo del colegio">
+          <table>
+            <colgroup>
+              <col style="width: 24px"><col style="width: 184px">
+              @for (columna of columnasEvaluacion; track columna) { <col style="width: 21px"> }
+              <col style="width: 29px"><col style="width: 30px">
+              <col style="width: 28px"><col style="width: 28px"><col style="width: 26px">
+            </colgroup>
+            <tbody>
+              <tr style="height: 20px">
+                <td class="c30" colspan="32">REGISTRO DE APROVECHAMIENTO - PRIMER TRIMESTRE {{ gestion() }}</td>
+              </tr>
+              <tr style="height: 8px">
+                @for (columna of [0, 1]; track columna) { <td class="c1"></td> }
+                @for (columna of [0, 1, 2, 3]; track columna) { <td class="c57"></td> }
+                @for (columna of columnasSeparador; track columna) { <td class="c58"></td> }
+                @for (columna of [0, 1, 2]; track columna) { <td class="c59"></td> }
+                @for (columna of [0, 1]; track columna) { <td class="c1"></td> }
+              </tr>
+              <tr style="height: 17px">
+                <td class="c60" colspan="2">UNIDAD EDUCATIVA:</td>
+                <td class="c61" colspan="25">{{ model.cabecera['Unidad educativa'] }}</td>
+                @for (columna of [0, 1, 2, 3]; track columna) { <td class="c62"></td> }
+                <td class="c63"></td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c64" colspan="2">NIVEL:</td>
+                <td class="c65" colspan="25">{{ model.cabecera['Nivel'] }}</td>
+                @for (columna of [0, 1, 2]; track columna) { <td class="c66"></td> }
+                <td class="c67"></td><td class="c68"></td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c64" colspan="2">DIRECTOR(A):</td>
+                <td class="c65" colspan="25">{{ model.cabecera['Director(a)'] }}</td>
+                @for (columna of [0, 1, 2]; track columna) { <td class="c66"></td> }
+                <td class="c67"></td><td class="c68"></td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c64" colspan="2">MAESTRO(A):</td>
+                <td class="c65" colspan="25">{{ model.cabecera['Maestro(a)'] }}</td>
+                @for (columna of [0, 1, 2, 3]; track columna) { <td class="c69"></td> }
+                <td class="c70"></td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c64" colspan="2">CAMPO:</td>
+                <td class="c65" colspan="25">{{ model.cabecera['Campo'] }}</td>
+                @for (columna of [0, 1, 2, 3]; track columna) { <td class="c71"></td> }
+                <td class="c72"></td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c73" colspan="2">AREA:</td>
+                <td class="c65" colspan="25">{{ cursoActual.materia()?.nombre || model.cabecera['Área'] }}</td>
+                <td class="c74">AP.</td><td class="c75" colspan="2"></td><td class="c76" colspan="2"></td>
+              </tr>
+              <tr style="height: 17px">
+                <td class="c77" colspan="2">GRADO:</td>
+                <td class="c78">{{ model.cabecera['Grado'] }}</td>
+                @for (columna of columnasParalelo; track columna) {
+                  <td class="c79">{{ columna === 4 ? model.cabecera['Paralelo'] : '' }}</td>
+                }
+                <td class="c80"></td><td class="c81">RE.</td>
+                <td class="c82" colspan="2"></td><td class="c83" colspan="2"></td>
+              </tr>
+              <tr style="height: 16px">
+                <td class="c84">30</td><td class="c85"></td>
+                @for (columna of [0, 1, 2, 3]; track columna) { <td class="c1"></td> }
+                @for (columna of columnasCabeceraVacia; track columna) { <td class="c59"></td> }
+                <td class="c1"></td><td class="c86"></td>
+              </tr>
+              <tr style="height: 19px">
+                <td class="c87" rowspan="8">N°</td>
+                <td class="c88" rowspan="8">APELLIDOS Y NOMBRES</td>
+                <td class="c89" colspan="25">ACTIVIDADES EVALUATIVAS</td>
+                <td class="c90" rowspan="8"><span class="texto-vertical">AUTOEVALUACIÓN/5%</span></td>
+                <td class="c91" colspan="4" rowspan="2">PROMEDIO TRIMESTRAL</td>
+              </tr>
+              <tr style="height: 19px">
+                <td class="c92" colspan="4">SER /10%</td>
+                <td class="c92" colspan="10">SABER /45%</td>
+                <td class="c92" colspan="11">HACER /40%</td>
+              </tr>
+              <tr style="height: 20px">
+                <td class="c93" rowspan="6"><span class="texto-vertical">ASISTENCIA</span></td>
+                <td class="c93" rowspan="6"><span class="texto-vertical">RESP. Y SOLIDARIDAD</span></td>
+                <td class="c93" rowspan="6"></td>
+                <td class="c94" rowspan="6"><span class="texto-vertical">PROMEDIO</span></td>
+                @for (etiqueta of etiquetasSaberPrimerTrimestre; track $index) {
+                  <td class="c93" rowspan="6">
+                    @if (etiqueta) { <span class="texto-vertical">{{ etiqueta }}</span> }
+                  </td>
+                }
+                <td class="c94" rowspan="6"><span class="texto-vertical">PROMEDIO</span></td>
+                @for (etiqueta of etiquetasHacerPrimerTrimestre; track $index) {
+                  <td class="c93" rowspan="6">
+                    @if (etiqueta) { <span class="texto-vertical">{{ etiqueta }}</span> }
+                  </td>
+                }
+                <td class="c94" rowspan="6"><span class="texto-vertical">PROMEDIO</span></td>
+                <td class="c95" rowspan="6"><span class="texto-vertical">PROMEDIO TRIM.</span></td>
+                <td class="c95" colspan="3" rowspan="6"><span class="texto-vertical">SITUACIÓN TRIMESTRAL</span></td>
+              </tr>
+              @for (filaEncabezado of [0, 1, 2, 3, 4]; track filaEncabezado) {
+                <tr style="height: 20px"></tr>
+              }
+              @for (fila of model.estudiantes; track $index; let f = $index) {
+                <tr style="height: 17px" [attr.data-estudiante-index]="f">
+                  <td class="c96">{{ f + 1 }}</td>
+                  <td class="c97">{{ fila.apellidos }}</td>
+                  <td class="c98">{{ fila.apellidos.trim() ? (totalAsistencia(0, f).serAsistencia ?? '') : '' }}</td>
+                  <td class="c99" [attr.aria-invalid]="errorNota(0, f, 'ser_resp') ? 'true' : null">
+                    <input type="text" inputmode="decimal" [value]="model.notas[0][f]['ser_resp'] ?? ''"
+                      (input)="cambiarNota(0, f, 'ser_resp', 'SER', $event)">
+                    @if (errorNota(0, f, 'ser_resp')) {
+                      <span class="nota-error no-imprimir" role="alert">{{ errorNota(0, f, 'ser_resp') }}</span>
+                    }
+                  </td>
+                  <td class="c99" [attr.aria-invalid]="errorNota(0, f, 'ser_extra') ? 'true' : null">
+                    <input type="text" inputmode="decimal" [value]="model.notas[0][f]['ser_extra'] ?? ''"
+                      (input)="cambiarNota(0, f, 'ser_extra', 'SER', $event)">
+                    @if (errorNota(0, f, 'ser_extra')) {
+                      <span class="nota-error no-imprimir" role="alert">{{ errorNota(0, f, 'ser_extra') }}</span>
+                    }
+                  </td>
+                  <td class="c100">{{ fila.apellidos.trim() ? (resultados()[0][f].ser ?? '') : '' }}</td>
+                  @for (columna of casillasSaber; track columna) {
+                    <td class="c93" [attr.aria-invalid]="errorNota(0, f, 'saber_' + columna) ? 'true' : null">
+                      <input type="text" inputmode="decimal"
+                        [value]="model.notas[0][f]['saber_' + columna] ?? ''"
+                        (input)="cambiarNota(0, f, 'saber_' + columna, 'SABER', $event)">
+                      @if (errorNota(0, f, 'saber_' + columna)) {
+                        <span class="nota-error no-imprimir" role="alert">
+                          {{ errorNota(0, f, 'saber_' + columna) }}
+                        </span>
+                      }
+                    </td>
+                  }
+                  <td class="c100">{{ fila.apellidos.trim() ? (resultados()[0][f].saber ?? '') : '' }}</td>
+                  @for (columna of casillasHacer; track columna) {
+                    <td class="c93" [attr.aria-invalid]="errorNota(0, f, 'hacer_' + columna) ? 'true' : null">
+                      <input type="text" inputmode="decimal"
+                        [value]="model.notas[0][f]['hacer_' + columna] ?? ''"
+                        (input)="cambiarNota(0, f, 'hacer_' + columna, 'HACER', $event)">
+                      @if (errorNota(0, f, 'hacer_' + columna)) {
+                        <span class="nota-error no-imprimir" role="alert">
+                          {{ errorNota(0, f, 'hacer_' + columna) }}
+                        </span>
+                      }
+                    </td>
+                  }
+                  <td class="c100">{{ fila.apellidos.trim() ? (resultados()[0][f].hacer ?? '') : '' }}</td>
+                  <td class="c99" [attr.aria-invalid]="errorNota(0, f, 'autoeval') ? 'true' : null">
+                    <input type="text" inputmode="decimal" [value]="model.notas[0][f]['autoeval'] ?? ''"
+                      (input)="cambiarNota(0, f, 'autoeval', 'AUTOEVALUACIÓN', $event)">
+                    @if (errorNota(0, f, 'autoeval')) {
+                      <span class="nota-error no-imprimir" role="alert">{{ errorNota(0, f, 'autoeval') }}</span>
+                    }
+                  </td>
+                  <td class="c101">{{ fila.apellidos.trim() ? (resultados()[0][f].trimestral ?? '') : '' }}</td>
+                  <td class="c102" colspan="3">{{ fila.apellidos.trim() ? resultados()[0][f].situacion : '' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <!-- 5 y 7. Reg. 2º T. y Reg. 3º T. (4 Saber, 5 Hacer, según vista previa) -->
+      @for (trim of [1, 2]; track trim) {
+        @if (pestana() === trim * 2 + 2) {
+          <table>
+            <tr>
+              <th class="fijo" colspan="1" rowspan="3">Nº</th>
+              <th class="fijo fijo-n" colspan="1" rowspan="3">Apellidos y nombres</th>
+              <th colspan="14">Actividades evaluativas</th>
+              <th class="v" rowspan="3"><span>Autoevaluación /5</span></th>
+              <th class="v" rowspan="3"><span>Promedio trimestral</span></th>
+              <th colspan="1" rowspan="3">Situación</th>
+            </tr>
+            <tr>
+              <th colspan="3">Ser /10</th>
+              <th colspan="5">Saber /45</th>
+              <th colspan="6">Hacer /40</th>
+            </tr>
+            <tr>
+              <th class="v"><span>Asistencia</span></th>
+              <th class="v"><span>Resp. y solidaridad</span></th>
+              <th class="v"><span>Promedio</span></th>
+              @for (act of model.actividades[trim].saber; track $index; let i = $index) {
+                <th class="v"><span><input class="actividad" [(ngModel)]="model.actividades[trim].saber[i]"
+                  (ngModelChange)="cambio()"></span></th>
+              }
+              <th class="v"><span>Promedio</span></th>
+              @for (act of model.actividades[trim].hacer; track $index; let i = $index) {
+                <th class="v"><span><input class="actividad" [(ngModel)]="model.actividades[trim].hacer[i]"
+                  (ngModelChange)="cambio()"></span></th>
+              }
+              <th class="v"><span>Promedio</span></th>
+            </tr>
+            @for (fila of model.estudiantes; track $index; let f = $index) {
+              <tr>
+                <td class="fijo">{{ f + 1 }}</td>
+                <td class="n fijo-n">{{ fila.apellidos }}</td>
+                <td>{{ totalAsistencia(trim, f).serAsistencia ?? '' }}</td>
+                <td [attr.aria-invalid]="errorNota(trim, f, 'ser_resp') ? 'true' : null">
+                  <input type="text" inputmode="decimal" [value]="model.notas[trim][f]['ser_resp'] ?? ''"
+                    (input)="cambiarNota(trim, f, 'ser_resp', 'SER', $event)">
+                  @if (errorNota(trim, f, 'ser_resp')) {
+                    <span class="nota-error no-imprimir" role="alert">{{ errorNota(trim, f, 'ser_resp') }}</span>
+                  }
+                </td>
+                <td>{{ resultados()[trim][f].ser ?? '' }}</td>
+                @for (act of model.actividades[trim].saber; track $index; let i = $index) {
+                  <td [attr.aria-invalid]="errorNota(trim, f, 'saber_' + i) ? 'true' : null">
+                    <input type="text" inputmode="decimal" [value]="model.notas[trim][f]['saber_' + i] ?? ''"
+                      (input)="cambiarNota(trim, f, 'saber_' + i, 'SABER', $event)">
+                    @if (errorNota(trim, f, 'saber_' + i)) {
+                      <span class="nota-error no-imprimir" role="alert">
+                        {{ errorNota(trim, f, 'saber_' + i) }}
+                      </span>
+                    }
+                  </td>
+                }
+                <td>{{ resultados()[trim][f].saber ?? '' }}</td>
+                @for (act of model.actividades[trim].hacer; track $index; let i = $index) {
+                  <td [attr.aria-invalid]="errorNota(trim, f, 'hacer_' + i) ? 'true' : null">
+                    <input type="text" inputmode="decimal" [value]="model.notas[trim][f]['hacer_' + i] ?? ''"
+                      (input)="cambiarNota(trim, f, 'hacer_' + i, 'HACER', $event)">
+                    @if (errorNota(trim, f, 'hacer_' + i)) {
+                      <span class="nota-error no-imprimir" role="alert">
+                        {{ errorNota(trim, f, 'hacer_' + i) }}
+                      </span>
+                    }
+                  </td>
+                }
+                <td>{{ resultados()[trim][f].hacer ?? '' }}</td>
+                <td [attr.aria-invalid]="errorNota(trim, f, 'autoeval') ? 'true' : null">
+                  <input type="text" inputmode="decimal" [value]="model.notas[trim][f]['autoeval'] ?? ''"
+                    (input)="cambiarNota(trim, f, 'autoeval', 'AUTOEVALUACIÓN', $event)">
+                  @if (errorNota(trim, f, 'autoeval')) {
+                    <span class="nota-error no-imprimir" role="alert">{{ errorNota(trim, f, 'autoeval') }}</span>
+                  }
+                </td>
+                <td>{{ resultados()[trim][f].trimestral ?? '' }}</td>
+                <td>{{ resultados()[trim][f].situacion }}</td>
+              </tr>
+            }
+          </table>
+        }
+      }
+
+      <!-- 8. Cent. trim.: estructura exacta de vista_previa_registro.html -->
+      @if (pestana() === 7) {
+        <table>
+          <tr>
+            <th class="fijo" colspan="1" rowspan="3">Nº</th>
+            <th class="fijo fijo-n" colspan="1" rowspan="3">Apellidos y nombres</th>
+            @for (nombre of trimestresVistaPrevia; track nombre) { <th colspan="5">{{ nombre }}</th> }
+            <th class="v" rowspan="3"><span>Prom. anual</span></th>
+            <th colspan="1" rowspan="3">Observaciones</th>
+          </tr>
+          <tr>
+            @for (nombre of trimestresVistaPrevia; track nombre) {
+              <th colspan="3">Ev. maestro/a</th>
+              <th>Ev. est.</th>
+              <th class="v" rowspan="2"><span>Promedio</span></th>
+            }
+          </tr>
+          <tr>
+            @for (nombre of trimestresVistaPrevia; track nombre) {
+              <th class="v"><span>Ser</span></th>
+              <th class="v"><span>Saber</span></th>
+              <th class="v"><span>Hacer</span></th>
+              <th class="v"><span>Autoeval.</span></th>
+            }
+          </tr>
+          @for (fila of model.estudiantes; track $index; let f = $index) {
+            <tr>
+              <td class="fijo">{{ f + 1 }}</td>
+              <td class="n fijo-n">{{ fila.apellidos }}</td>
+              @for (t of [0, 1, 2]; track t) {
+                <td>{{ resultados()[t][f].ser ?? '' }}</td>
+                <td>{{ resultados()[t][f].saber ?? '' }}</td>
+                <td>{{ resultados()[t][f].hacer ?? '' }}</td>
+                <td>{{ resultados()[t][f].autoevaluacion ?? '' }}</td>
+                <td>{{ resultados()[t][f].trimestral ?? '' }}</td>
+              }
+              <td>{{ anuales()[f].nota ?? '' }}</td>
+              <td>{{ anuales()[f].observacion }}</td>
+            </tr>
+          }
+        </table>
+      }
+
+      <!-- 9 y 10. Cent. anual y Estadísticas: estructura exacta de vista_previa_registro.html -->
+      @if (pestana() === 8 || pestana() === 9) {
+        <table>
+          <tr>
+            <th class="fijo">N°</th><th class="fijo fijo-n">Apellidos y nombres</th><th>Género</th>
+            <th>1er trim.</th><th>2do trim.</th><th>3er trim.</th>
+            <th>Prom. anual</th><th>Observaciones</th>
+          </tr>
+          @for (fila of model.estudiantes; track $index; let f = $index) {
+            <tr>
+              <td class="fijo">{{ f + 1 }}</td>
+              <td class="n fijo-n">{{ fila.apellidos }}</td>
+              <td>{{ fila.genero }}</td>
+              <td>{{ resultados()[0][f].trimestral ?? '' }}</td>
+              <td>{{ resultados()[1][f].trimestral ?? '' }}</td>
+              <td>{{ resultados()[2][f].trimestral ?? '' }}</td>
+              <td>{{ anuales()[f].nota ?? '' }}</td>
+              <td>{{ anuales()[f].observacion }}</td>
+            </tr>
+          }
+        </table>
+
+        <h2>Porcentaje de temas avanzados</h2>
+        <table>
+          <tr>
+            <th colspan="1" rowspan="2">Temas prog. anual</th>
+            <th colspan="3">Temas programados</th>
+            <th colspan="6">Temas avanzados</th>
+            <th colspan="2">Totales</th>
+          </tr>
+          <tr>
+            @for (nombre of trimestresVistaPrevia; track nombre) { <th>{{ nombre }}</th> }
+            <th>1º</th><th>%</th><th>2º</th><th>%</th><th>3º</th><th>%</th>
+            <th>Nº tem.</th><th>%</th>
+          </tr>
+          <tr>
+            <td><input type="number" min="0" [(ngModel)]="model.temasProgramadosAnual"
+              (ngModelChange)="cambio()"></td>
+            @for (nombre of trimestresVistaPrevia; track nombre) {
+              <td>{{ model.temasProgramadosAnual ?? '' }}</td>
+            }
+            @for (t of [0, 1, 2]; track t) {
+              <td><input type="number" min="0" [(ngModel)]="model.temasAvanzados[t]"
+                (ngModelChange)="cambio()"></td>
+              <td>{{ porcentajesTemas()[t] ?? '' }}</td>
+            }
+            <td>{{ totalTemasAvanzados() ?? '' }}</td>
+            <td>{{ porcentajeTotalTemas() ?? '' }}</td>
+          </tr>
+        </table>
+
+        <h2>Promovidos y retenidos</h2>
+        <table>
+          <tr>
+            <th colspan="1" rowspan="2">Trimestres</th>
+            <th colspan="3">Efectivos</th>
+            <th colspan="4">Promovidos</th>
+            <th colspan="4">Retenidos</th>
+          </tr>
+          <tr>
+            <th>M</th><th>F</th><th>T</th>
+            <th>M</th><th>F</th><th>T</th><th>%</th>
+            <th>M</th><th>F</th><th>T</th><th>%</th>
+          </tr>
+          @for (periodo of [0, 1, 2, 3]; track periodo) {
+            <tr>
+              <th>{{ periodosFilas[periodo] }}</th>
+              <td>{{ efectivos(periodo, 'M') }}</td>
+              <td>{{ efectivos(periodo, 'F') }}</td>
+              <td>{{ efectivos(periodo, 'T') }}</td>
+              <td>{{ resumenes()[periodo].promovidosM }}</td>
+              <td>{{ resumenes()[periodo].promovidosF }}</td>
+              <td>{{ resumenes()[periodo].promovidosT }}</td>
+              <td>{{ resumenes()[periodo].porcentajePromovidos }}</td>
+              <td>{{ resumenes()[periodo].retenidosM }}</td>
+              <td>{{ resumenes()[periodo].retenidosF }}</td>
+              <td>{{ resumenes()[periodo].retenidosT }}</td>
+              <td>{{ resumenes()[periodo].porcentajeRetenidos }}</td>
+            </tr>
+          }
+        </table>
+
+        @if (pestana() === 9) {
+          <h2>Aprovechamiento</h2>
+          <table>
+            <tr><th>Periodo</th><th>Promedio</th></tr>
+            @for (periodo of [0, 1, 2, 3]; track periodo) {
+              <tr>
+                <th>{{ periodosFilas[periodo] }}</th>
+                <td>{{ resumenes()[periodo].promedio ?? '' }}</td>
+              </tr>
+            }
+          </table>
+        }
+      }
+    </div>
+    </main>
+    <!-- Barra inferior de pestañas, exacta a vista_previa_registro.html -->
+    <nav aria-label="Pestañas del registro">
+      @for (nombre of pestanas; track $index; let i = $index) {
+        <button type="button" [class.on]="pestana() === i" (click)="seleccionarPestana(i)">
+          {{ nombre }}
+        </button>
+      }
+    </nav>
+  </div>
+  }
+</section>

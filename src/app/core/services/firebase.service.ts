@@ -6,7 +6,6 @@ import {
 } from 'firebase/app-check';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import { getFunctions } from 'firebase/functions';
 import { environment } from '../../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
@@ -14,7 +13,6 @@ export class FirebaseService {
   private readonly app = initializeApp(environment.firebase);
   readonly auth = getAuth(this.app);
   readonly db = getFirestore(this.app);
-  readonly functions = getFunctions(this.app);
 
   constructor() {
     if (environment.firebase.appCheckSiteKey) {

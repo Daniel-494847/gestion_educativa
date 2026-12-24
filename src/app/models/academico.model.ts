@@ -1,4 +1,4 @@
-export type RolUsuario = 'administrador' | 'maestro';
+export type RolUsuario = 'administrador' | 'director' | 'docente';
 export type NivelEducativo = 'Primaria' | 'Secundaria';
 export type EstadoEstudiante =
   | 'EFECTIVO'
@@ -13,10 +13,32 @@ export interface UsuarioPerfil {
   correo: string;
   rol: RolUsuario;
   colegios: string[];
+  cursos?: string[];
+  rutas?: string[];
+  asignaciones?: AsignacionDocente[];
 }
 
 export interface UsuarioDocente extends UsuarioPerfil {
   uid: string;
+}
+
+export interface Materia {
+  id: string;
+  nombre: string;
+  codigo: string;
+  nivel: NivelEducativo | 'Ambos';
+  area: string;
+  campo?: string;
+  detalle?: string;
+  activa: boolean;
+}
+
+export interface AsignacionDocente {
+  colegioId: string;
+  cursoId: string;
+  materiaId: string;
+  materiaNombre: string;
+  etiquetaCurso: string;
 }
 
 export interface Estudiante {
@@ -51,6 +73,23 @@ export interface ConfigCurso {
   meses: string[];
 }
 
+export type TipoActividad = 'Enlace' | 'Tarea' | 'Material' | 'Otro';
+
+export interface Actividad {
+  id: string;
+  colegioId: string;
+  cursoId: string;
+  titulo: string;
+  tipo: TipoActividad;
+  descripcion: string;
+  url: string;
+  fecha: string;
+  materiaId: string;
+  materiaNombre: string;
+  maestroUid: string;
+  creadoEn: unknown;
+}
+
 export interface Curso {
   id: string;
   colegioId: string;
@@ -59,6 +98,7 @@ export interface Curso {
   nivel: string;
   gestion: number;
   maestroUid: string;
+  docenteUids?: string[];
   archivado: boolean;
   config: ConfigCurso;
   trimestres: Record<Trimestre, { estado: 'abierto' | 'bloqueado'; cierre: string | null }>;
@@ -121,4 +161,6 @@ export interface Colegio extends Record<string, unknown> {
   nivel: NivelEducativo;
   director: string;
   escudoBase64?: string;
+  areas?: string[];
+  campos?: string[];
 }

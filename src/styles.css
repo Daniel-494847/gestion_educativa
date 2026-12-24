@@ -3,6 +3,10 @@
   margin: 12mm;
 }
 
+.app-topbar {
+  z-index: 1030;
+}
+
 .table-bordered {
   border: 1px solid var(--bs-border-color);
 }
@@ -172,4 +176,548 @@ input[type='number'] {
     color: #000 !important;
     background: transparent !important;
   }
+}
+
+.registro-preview {
+  padding: 12px;
+}
+
+.registro-preview main {
+  overflow: auto;
+}
+
+.registro-preview table {
+  border-collapse: collapse;
+  margin-bottom: 14px;
+}
+
+.registro-preview table,
+.registro-preview th,
+.registro-preview td {
+  box-sizing: content-box;
+}
+
+.registro-preview th,
+.registro-preview td {
+  border: 1px solid var(--ln);
+  padding: 4px 7px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.registro-preview th {
+  background: var(--hd);
+}
+
+.registro-preview td.n {
+  text-align: left;
+  min-width: 170px;
+}
+
+.registro-preview nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1030;
+  display: flex;
+  overflow: auto;
+  border-top: 3px solid var(--ac);
+  gap: 2px;
+  background: var(--bg);
+}
+
+.registro-preview button {
+  border: 1px solid var(--ln);
+  background: var(--hd);
+  color: var(--fg);
+  padding: 7px 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.registro-preview button.on {
+  background: var(--ac);
+  color: #fff;
+}
+
+.registro-preview th.v {
+  height: 130px;
+  vertical-align: bottom;
+}
+
+.registro-preview th.v span {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.registro-preview h2 {
+  font-size: 16px;
+  text-align: center;
+}
+
+.registro-cabecera {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 14px;
+}
+
+.registro-cabecera > div {
+  display: grid;
+  grid-template-columns: minmax(170px, max-content) minmax(0, 1fr);
+}
+
+.registro-cabecera strong,
+.registro-cabecera span {
+  border: 1px solid var(--ln);
+  padding: 4px 7px;
+}
+
+.registro-cabecera strong {
+  background: var(--hd);
+  text-align: center;
+}
+
+.registro-cabecera span {
+  min-width: 170px;
+  text-align: left;
+}
+
+.registro-preview td input,
+.registro-preview td select {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  padding: 0;
+  margin: 0;
+}
+
+.registro-preview td input[type='date']::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.registro-preview td input:focus,
+.registro-preview td select:focus,
+.registro-preview th.v span input:focus {
+  outline: 1px solid var(--ac);
+  background: rgba(31, 122, 85, 0.08);
+}
+
+.registro-preview th.v span input {
+  width: 18px;
+  height: 42px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  padding: 0;
+  appearance: none;
+}
+
+.registro-preview th.v span input.actividad {
+  height: 118px;
+}
+
+.registro-preview td.fijo,
+.registro-preview th.fijo {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--bg);
+}
+
+.registro-preview th.fijo {
+  background: var(--hd);
+}
+
+.registro-preview td.fijo-n,
+.registro-preview th.fijo-n {
+  left: 34px;
+}
+
+@media print {
+  .no-imprimir,
+  .registro-barra-superior,
+  .registro-preview nav {
+    display: none !important;
+  }
+
+  .registro-preview main {
+    overflow: visible;
+  }
+
+  .registro-preview table {
+    font-size: 8px;
+    margin-bottom: 6px;
+    page-break-inside: auto;
+  }
+
+  .registro-preview th,
+  .registro-preview td {
+    padding: 1px 3px;
+    font-size: 8px;
+    line-height: 1.1;
+  }
+
+  .registro-preview th.v {
+    height: 100px;
+  }
+
+  .registro-preview th.v span {
+    font-size: 7px;
+  }
+
+  .registro-preview td.n {
+    min-width: 110px;
+  }
+
+  .registro-preview td.fijo,
+  .registro-preview th.fijo,
+  .registro-preview td.fijo-n,
+  .registro-preview th.fijo-n {
+    position: static;
+  }
+
+  .registro-preview thead {
+    display: table-header-group;
+  }
+}
+
+.filiacion-sheet {
+  position: relative;
+  width: 678px;
+  color: #000000;
+  background: #ffffff;
+  box-sizing: content-box;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.filiacion-sheet *,
+.filiacion-sheet *::before,
+.filiacion-sheet *::after {
+  box-sizing: content-box;
+}
+
+.filiacion-sheet table {
+  width: 678px;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.filiacion-sheet td {
+  overflow: visible;
+  white-space: nowrap;
+  padding: 0 2px;
+  border: 0;
+  line-height: normal;
+}
+
+.filiacion-sheet .c0 { background:#ffffff; color:#000000; font:bold 24px Bernard MT Condensed,Carlito,sans-serif; text-align:center; vertical-align:middle; }
+.filiacion-sheet .c1 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; }
+.filiacion-sheet .c2 { color:#000000; font:bold 13px Calibri,Carlito,sans-serif; text-align:right; vertical-align:middle; border-left:3px double #000; border-top:3px double #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c3 { color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:1px solid #000; border-top:3px double #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c4 { background:#c3d69b; color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-top:3px double #000; border-right:3px double #000; }
+.filiacion-sheet .c5 { color:#000000; font:bold 13px Calibri,Carlito,sans-serif; text-align:right; vertical-align:middle; border-left:3px double #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c6 { color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c7 { background:#c3d69b; color:#000000; font:bold 21px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-right:3px double #000; }
+.filiacion-sheet .c8 { background:#ccc1da; color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-top:3px double #000; border-right:3px double #000; }
+.filiacion-sheet .c9 { background:#ccc1da; color:#000000; font:bold 21px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-right:3px double #000; }
+.filiacion-sheet .c10 { color:#000000; font:bold 13px Calibri,Carlito,sans-serif; text-align:right; vertical-align:middle; border-left:3px double #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.filiacion-sheet .c11 { color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.filiacion-sheet .c12 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; border-top:3px double #000; }
+.filiacion-sheet .c13 { background:#77933c; color:#000000; font:bold 13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:3px double #000; border-top:3px double #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.filiacion-sheet .c14 { background:#77933c; color:#000000; font:bold 13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:3px double #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c15 { background:#77933c; color:#000000; font:bold 13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.filiacion-sheet .c16 { background:#77933c; color:#000000; font:bold 13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.filiacion-sheet .c17 { background:#77933c; color:#000000; font:bold 10px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.filiacion-sheet .c18 { background:#77933c; color:#000000; font:bold 13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:3px double #000; border-bottom:3px double #000; }
+.filiacion-sheet .c19 { background:#c3d69b; color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c20 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:1px solid #000000; border-top:1px solid #000000; }
+.filiacion-sheet .c21 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:top; border-left:1px solid #000000; border-top:1px solid #000000; }
+.filiacion-sheet .c22 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c23 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c24 { background:#c3d69b; color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c25 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c26 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.filiacion-sheet .c27 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:1px solid #000000; border-top:1px solid #000000; border-right:1px solid #000000; border-bottom:1px solid #000000; }
+.filiacion-sheet .c28 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000000; border-top:1px solid #000000; border-right:1px solid #000000; border-bottom:1px solid #000000; }
+.filiacion-sheet .c29 { background:#ffffff; color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+
+.filiacion-sheet td input,
+.filiacion-sheet td select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline-offset: -1px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+
+.filiacion-sheet input[type='date']::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.filiacion-sheet .escudo {
+  position: absolute;
+  top: 50px;
+  left: 3px;
+  z-index: 1;
+  width: 145px;
+  height: 109px;
+  max-width: none;
+  object-fit: contain;
+}
+
+@media print {
+  .filiacion-sheet table {
+    font-size: 13px;
+    margin: 0;
+    page-break-inside: auto;
+  }
+
+  .filiacion-sheet td {
+    padding: 0 2px;
+    font-size: inherit;
+    line-height: normal;
+  }
+
+  .filiacion-sheet input,
+  .filiacion-sheet select {
+    color: #000;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+.asistencia-sheet {
+  position: relative;
+  width: 873px;
+  box-sizing: content-box;
+  color: #000000;
+  background: #ffffff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.asistencia-sheet *,
+.asistencia-sheet *::before,
+.asistencia-sheet *::after {
+  box-sizing: content-box;
+}
+
+.registro-preview .asistencia-sheet table {
+  width: 873px;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.asistencia-sheet td {
+  overflow: visible;
+  white-space: nowrap;
+  padding: 0 2px;
+  border: 0;
+  line-height: normal;
+}
+
+.asistencia-sheet .c30 { color:#000000; font:italic bold 14px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; }
+.asistencia-sheet .c31 { color:#000000; font:italic bold 14px Baskerville Old Face,Carlito,sans-serif; text-align:center; vertical-align:bottom; }
+.asistencia-sheet .c32 { color:#000000; font:bold 12px Calibri,Carlito,sans-serif; text-align:right; vertical-align:middle; border-left:3px double #000; border-top:3px double #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c33 { color:#000000; font:12px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-top:3px double #000; border-right:3px double #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c34 { color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:3px double #000; border-top:3px double #000; border-right:3px double #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c35 { color:#000000; font:bold 12px Calibri,Carlito,sans-serif; text-align:right; vertical-align:middle; border-left:3px double #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c36 { color:#000000; font:12px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-top:1px solid #000; border-right:3px double #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c37 { color:#000000; font:16px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:3px double #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c38 { color:#000000; font:bold 24px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c39 { color:#000000; font:12px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:3px double #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c40 { color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:3px double #000; border-top:1px solid #000; border-right:1px solid #000; }
+.asistencia-sheet .c41 { color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:3px double #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c42 { color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c43 { color:#000000; font:bold 12px Calibri,Carlito,sans-serif; text-align:right; vertical-align:middle; border-left:3px double #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.asistencia-sheet .c44 { color:#000000; font:12px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-top:1px solid #000; border-right:3px double #000; border-bottom:3px double #000; }
+.asistencia-sheet .c45 { background:#77933c; color:#000000; font:bold 12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.asistencia-sheet .c46 { background:#77933c; color:#000000; font:bold 12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c47 { background:#77933c; color:#000000; font:italic bold 12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c48 { background:#77933c; font:12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c49 { background:#77933c; font:bold 12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c50 { font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; border-left:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c51 { background:#c3d69b; color:#000000; font:12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c52 { color:#000000; font:12px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c53 { color:#000000; font:12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c54 { color:#000000; font:bold 12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.asistencia-sheet .c55 { font:12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+
+.asistencia-sheet .c48 span,
+.asistencia-sheet .c49 span,
+.asistencia-sheet .c50 span {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.registro-preview .asistencia-sheet .c50 input {
+  width: 16px;
+  height: 74px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  writing-mode: vertical-rl;
+  appearance: none;
+}
+
+.asistencia-sheet .escudo {
+  position: absolute;
+  left: 1px;
+  top: 32px;
+  z-index: 1;
+  width: 118px;
+  height: 95px;
+  max-width: none;
+  object-fit: contain;
+}
+
+@media print {
+  .asistencia-sheet table {
+    margin: 0;
+    page-break-inside: auto;
+  }
+
+  .asistencia-sheet .escudo {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+.registro-calificaciones-sheet {
+  position: relative;
+  width: 874px;
+  box-sizing: content-box;
+  color: #000000;
+  background: #ffffff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.registro-calificaciones-sheet *,
+.registro-calificaciones-sheet *::before,
+.registro-calificaciones-sheet *::after {
+  box-sizing: content-box;
+}
+
+.registro-calificaciones-sheet table {
+  width: 874px;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.registro-calificaciones-sheet td {
+  position: relative;
+  overflow: visible;
+  white-space: nowrap;
+  padding: 0 2px;
+  border: 0;
+  line-height: normal;
+}
+
+.registro-calificaciones-sheet .c1 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; }
+.registro-calificaciones-sheet .c30 { color:#000000; font:italic bold 14px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; }
+.registro-calificaciones-sheet .c57 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; border-bottom:3px double #000; }
+.registro-calificaciones-sheet .c58 { color:#000000; font:9px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; border-bottom:3px double #000; }
+.registro-calificaciones-sheet .c59 { color:#000000; font:9px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; }
+.registro-calificaciones-sheet .c60 { color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:right; vertical-align:bottom; border-left:3px double #000; border-top:3px double #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c61 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:3px double #000; border-top:3px double #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c62 { color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-top:3px double #000; }
+.registro-calificaciones-sheet .c63 { color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-top:3px double #000; border-right:3px double #000; }
+.registro-calificaciones-sheet .c64 { color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:right; vertical-align:bottom; border-left:3px double #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c65 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:3px double #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c66 { color:#000000; font:16px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; }
+.registro-calificaciones-sheet .c67 { color:#000000; font:24px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; }
+.registro-calificaciones-sheet .c68 { color:#000000; font:24px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-right:3px double #000; }
+.registro-calificaciones-sheet .c69 { color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; white-space:normal; }
+.registro-calificaciones-sheet .c70 { color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; white-space:normal; border-right:3px double #000; }
+.registro-calificaciones-sheet .c71 { color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; white-space:normal; }
+.registro-calificaciones-sheet .c72 { color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; white-space:normal; border-right:3px double #000; }
+.registro-calificaciones-sheet .c73 { color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:right; vertical-align:bottom; border-left:3px double #000; border-top:1px solid #000; border-right:3px double #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c74 { background:#558ed5; color:#000000; font:12px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; white-space:normal; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c75 { background:#558ed5; color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c76 { background:#558ed5; color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-top:1px solid #000; border-right:3px double #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c77 { color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:right; vertical-align:bottom; border-left:3px double #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.registro-calificaciones-sheet .c78 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-left:3px double #000; border-top:1px solid #000; border-bottom:3px double #000; }
+.registro-calificaciones-sheet .c79 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-top:1px solid #000; border-bottom:3px double #000; }
+.registro-calificaciones-sheet .c80 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.registro-calificaciones-sheet .c81 { background:#ff0000; color:#000000; font:12px Calibri,Carlito,sans-serif; text-align:left; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.registro-calificaciones-sheet .c82 { background:#ff0000; color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:3px double #000; }
+.registro-calificaciones-sheet .c83 { background:#ff0000; color:#000000; font:13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-top:1px solid #000; border-right:3px double #000; border-bottom:3px double #000; }
+.registro-calificaciones-sheet .c84 { color:#ffffff; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; }
+.registro-calificaciones-sheet .c85 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; border-top:3px double #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c86 { color:#000000; font:14px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; border-right:1px solid #000; }
+.registro-calificaciones-sheet .c87 { background:#9bbb59; color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c88 { background:#9bbb59; color:#000000; font:bold 14px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c89 { background:#9bbb59; color:#000000; font:italic bold 14px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c90 { background:#c3d69b; color:#000000; font:bold 12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c91 { background:#ffc000; color:#000000; font:bold 13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c92 { background:#9bbb59; color:#000000; font:bold 13px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c93 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c94 { background:#9bbb59; color:#000000; font:bold 12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c95 { background:#ffc000; color:#000000; font:bold 12px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; white-space:normal; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c96 { background:#9bbb59; font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:bottom; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c97 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; border-left:1px solid #000; border-top:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c98 { color:#000000; font:10px Calibri,Carlito,sans-serif; text-align:left; vertical-align:bottom; border-left:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c99 { background:#ffffff; font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c100 { background:#e7f9ff; font:bold 10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c101 { background:#ffffa7; color:#000000; font:bold 10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; white-space:normal; border-left:1px solid #000; border-right:1px solid #000; border-bottom:1px solid #000; }
+.registro-calificaciones-sheet .c102 { font:10px Calibri,Carlito,sans-serif; text-align:center; vertical-align:middle; border-right:1px solid #000; border-bottom:1px solid #000; }
+
+.registro-calificaciones-sheet .texto-vertical {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.registro-calificaciones-sheet .escudo {
+  position: absolute;
+  top: 55px;
+  left: 0;
+  z-index: 1;
+  width: 117px;
+  height: 92px;
+  max-width: none;
+  object-fit: contain;
+}
+
+.registro-calificaciones-sheet .nota-error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  min-width: 190px;
+  padding: 3px 5px;
+  border: 1px solid #b42318;
+  background: #fff3f2;
+  color: #b42318;
+  font: 10px/1.2 system-ui, sans-serif;
+  text-align: left;
+  white-space: normal;
 }
