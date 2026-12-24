@@ -15,8 +15,10 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
+  Query,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -24,46 +26,90 @@ import {
   DocumentData,
   writeBatch,
 } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { Observable } from 'rxjs';
+import { combineLatest, map, Observable, of } from 'rxjs';
 import { slug } from '../utils/slug.util';
 import { environment } from '../../../environments/environment';
 import {
+  Actividad,
+  AsignacionDocente,
   Colegio,
   Curso,
+  Materia,
+  NivelEducativo,
   Estudiante,
   LlamadaAtencion,
   RegistroEvaluacion,
   RolUsuario,
   UsuarioDocente,
 } from '../../models/academico.model';
+import { RegistroOficialDatos } from '../../features/registro-oficial/registro-calculos.util';
+import {
+  areasPorDefecto,
+  camposPorDefecto,
+  materiasPorDefecto,
+} from '../utils/curso.util';
 import { FirebaseService } from './firebase.service';
 
 @Injectable({ providedIn: 'root' })
 export class DatosService {
   constructor(private readonly firebase: FirebaseService) {}
 
-  observarCursos(uid: string, rol: RolUsuario): Observable<Curso[]> {
+  observarCursos(
+    uid: string,
+    rol: RolUsuario,
+    colegios: string[] = [],
+  ): Observable<Curso[]> {
     const cursos = collectionGroup(this.firebase.db, 'cursos');
-    const consulta =
-      rol === 'administrador'
-        ? query(cursos)
-        : query(cursos, where('maestroUid', '==', uid), where('archivado', '==', false));
-    return new Observable((observer) => {
-      const cancelar = onSnapshot(
-        consulta,
-        (snapshot) =>
-          observer.next(
-            snapshot.docs.map((registro) => ({
-              id: registro.id,
-              colegioId: registro.ref.parent.parent?.id ?? '',
-              ...(registro.data() as Omit<Curso, 'id' | 'colegioId'>),
-            })),
-          ),
-        (error) => observer.error(error),
+    const consultas: Query<DocumentData>[] = [];
+    if (rol === 'administrador') {
+      consultas.push(query(cursos));
+    } else if (rol === 'director') {
+      // La regla de collectionGroup exige filtrar por colegioId; `in` admite hasta 10 valores.
+      const ids = [...new Set(colegios)].filter(Boolean);
+      for (let i = 0; i < ids.length; i += 10) {
+        consultas.push(query(cursos, where('colegioId', 'in', ids.slice(i, i + 10))));
+      }
+    } else {
+      consultas.push(
+        query(
+          cursos,
+          where('docenteUids', 'array-contains', uid),
+          where('archivado', '==', false),
+        ),
       );
-      return () => cancelar();
-    });
+    }
+    if (!consultas.length) return of([] as Curso[]);
+
+    const observadores = consultas.map(
+      (consulta) =>
+        new Observable<Curso[]>((observer) => {
+          const cancelar = onSnapshot(
+            consulta,
+            (snapshot) =>
+              observer.next(
+                snapshot.docs.map((registro) => ({
+                  id: registro.id,
+                  colegioId: registro.ref.parent.parent?.id ?? '',
+                  ...(registro.data() as Omit<Curso, 'id' | 'colegioId'>),
+                })),
+              ),
+            (error) => observer.error(error),
+          );
+          return () => cancelar();
+        }),
+    );
+
+    return combineLatest(observadores).pipe(
+      map((grupos) => {
+        const porClave = new Map<string, Curso>();
+        for (const grupo of grupos) {
+          for (const curso of grupo) {
+            porClave.set(`${curso.colegioId}/${curso.id}`, curso);
+          }
+        }
+        return [...porClave.values()];
+      }),
+    );
   }
 
   observarColegios(): Observable<Colegio[]> {
@@ -149,8 +195,45 @@ export class DatosService {
   }
 
   async crearColegio(colegio: Omit<Colegio, 'id'>): Promise<string> {
-    const referencia = await addDoc(collection(this.firebase.db, 'colegios'), colegio);
+    // Guarda en Firestore los campos, áreas y materias oficiales según el nivel.
+    const nivel = colegio['nivel'] as NivelEducativo;
+    const areasGuardadas = colegio['areas'] as string[] | undefined;
+    const camposGuardados = colegio['campos'] as string[] | undefined;
+    const documento: Omit<Colegio, 'id'> = {
+      ...colegio,
+      areas: areasGuardadas?.length ? areasGuardadas : areasPorDefecto(nivel),
+      campos: camposGuardados?.length ? camposGuardados : camposPorDefecto(),
+    };
+    const referencia = await addDoc(collection(this.firebase.db, 'colegios'), documento);
+    await this.crearMateriasPorDefecto(nivel);
     return referencia.id;
+  }
+
+  /** Crea una sola vez las materias por defecto del nivel (sin duplicados). */
+  async crearMateriasPorDefecto(nivel: Colegio['nivel']): Promise<number> {
+    const referencia = collection(this.firebase.db, 'materias');
+    const existentes = await getDocs(referencia);
+    const yaCreadas = new Set(
+      existentes.docs.map((item) => `${item.data()['nivel']}|${item.data()['nombre']}`),
+    );
+    const lote = writeBatch(this.firebase.db);
+    let creadas = 0;
+    for (const materia of materiasPorDefecto(nivel)) {
+      const clave = `${materia.nivel}|${materia.nombre}`;
+      if (yaCreadas.has(clave)) continue;
+      lote.set(doc(referencia), {
+        nombre: materia.nombre,
+        codigo: materia.codigo,
+        nivel: materia.nivel,
+        area: materia.area,
+        ...(materia.campo ? { campo: materia.campo } : {}),
+        ...(materia.detalle ? { detalle: materia.detalle } : {}),
+        activa: materia.activa,
+      });
+      creadas++;
+    }
+    if (creadas) await lote.commit();
+    return creadas;
   }
 
   async crearCurso(
@@ -158,8 +241,32 @@ export class DatosService {
     curso: Omit<Curso, 'id' | 'colegioId'>,
   ): Promise<string> {
     const cursos = collection(this.firebase.db, 'colegios', colegioId, 'cursos');
-    const referencia = await addDoc(cursos, curso);
+    const referencia = await addDoc(cursos, { ...curso, colegioId });
     return referencia.id;
+  }
+
+  async crearCursos(
+    colegioId: string,
+    cursos: Omit<Curso, 'id' | 'colegioId'>[],
+  ): Promise<void> {
+    const referencia = collection(this.firebase.db, 'colegios', colegioId, 'cursos');
+    const lote = writeBatch(this.firebase.db);
+    for (const curso of cursos) {
+      lote.set(doc(referencia), { ...curso, colegioId });
+    }
+    await lote.commit();
+  }
+
+  async eliminarColegio(colegioId: string): Promise<void> {
+    const cursos = await getDocs(
+      collection(this.firebase.db, 'colegios', colegioId, 'cursos'),
+    );
+    if (!cursos.empty) {
+      throw new Error(
+        'El colegio tiene cursos registrados. Elimina o archiva sus cursos antes de borrarlo.',
+      );
+    }
+    await deleteDoc(doc(this.firebase.db, 'colegios', colegioId));
   }
 
   observarEstudiantes(colegioId: string, cursoId: string): Observable<Estudiante[]> {
@@ -283,7 +390,11 @@ export class DatosService {
     nombre: string;
     correo: string;
     clave: string;
+    rol: RolUsuario;
     colegios: string[];
+    cursos?: string[];
+    rutas?: string[];
+    asignaciones?: AsignacionDocente[];
   }): Promise<{ uid: string }> {
     const nombre = datos.nombre.trim();
     const correo = datos.correo.trim().toLowerCase();
@@ -313,8 +424,11 @@ export class DatosService {
       await setDoc(doc(this.firebase.db, 'usuarios', usuarioCreado.uid), {
         nombre,
         correo,
-        rol: 'maestro',
+        rol: datos.rol,
         colegios,
+        ...(datos.cursos ? { cursos: [...new Set(datos.cursos)] } : {}),
+        ...(datos.rutas ? { rutas: [...new Set(datos.rutas)] } : {}),
+        ...(datos.asignaciones ? { asignaciones: datos.asignaciones } : {}),
       });
       return { uid: usuarioCreado.uid };
     } catch (error) {
@@ -334,14 +448,237 @@ export class DatosService {
 
   async guardarPerfilDocente(
     uid: string,
-    perfil: { nombre: string; correo: string; rol: 'maestro'; colegios: string[] },
+    perfil: {
+      nombre: string;
+      correo: string;
+      rol: RolUsuario;
+      colegios: string[];
+      cursos?: string[];
+      rutas?: string[];
+      asignaciones?: AsignacionDocente[];
+    },
   ): Promise<void> {
     await setDoc(doc(this.firebase.db, 'usuarios', uid), perfil, { merge: true });
   }
 
+  /** Actualiza los cursos (docenteUids) y las asignaciones por materia en una sola transacción. */
+  async asignarDocenteACursos(datos: {
+    uid: string;
+    nombre: string;
+    asignacionesNuevas: AsignacionDocente[];
+    asignacionesAnteriores: AsignacionDocente[];
+    cursos: Curso[];
+  }): Promise<void> {
+    const claveAsignacion = (item: AsignacionDocente) =>
+      `${item.colegioId}/${item.cursoId}/${item.materiaId}`;
+    const nuevas = new Set(datos.asignacionesNuevas.map(claveAsignacion));
+    const docentesPorCurso = new Map<string, Set<string>>();
+    for (const curso of datos.cursos) {
+      const inicial = new Set(
+        curso.docenteUids ?? (curso.maestroUid ? [curso.maestroUid] : []),
+      );
+      docentesPorCurso.set(`${curso.colegioId}/${curso.id}`, inicial);
+    }
+    const cursosAfectados = new Set<string>();
+    for (const item of [...datos.asignacionesAnteriores, ...datos.asignacionesNuevas]) {
+      cursosAfectados.add(`${item.colegioId}/${item.cursoId}`);
+    }
+    const lote = writeBatch(this.firebase.db);
+    for (const item of datos.asignacionesNuevas) {
+      const lista = docentesPorCurso.get(`${item.colegioId}/${item.cursoId}`) ?? new Set<string>();
+      lista.add(datos.uid);
+      docentesPorCurso.set(`${item.colegioId}/${item.cursoId}`, lista);
+      lote.set(
+        doc(
+          this.firebase.db,
+          'colegios',
+          item.colegioId,
+          'cursos',
+          item.cursoId,
+          'asignaciones',
+          item.materiaId,
+        ),
+        {
+          materiaId: item.materiaId,
+          materiaNombre: item.materiaNombre,
+          docenteUid: datos.uid,
+          docenteNombre: datos.nombre,
+        },
+      );
+    }
+    for (const item of datos.asignacionesAnteriores) {
+      if (nuevas.has(claveAsignacion(item))) continue;
+      lote.delete(
+        doc(
+          this.firebase.db,
+          'colegios',
+          item.colegioId,
+          'cursos',
+          item.cursoId,
+          'asignaciones',
+          item.materiaId,
+        ),
+      );
+    }
+    for (const clave of cursosAfectados) {
+      const lista = docentesPorCurso.get(clave) ?? new Set<string>();
+      for (const item of datos.asignacionesAnteriores) {
+        if (nuevas.has(claveAsignacion(item))) continue;
+        if (`${item.colegioId}/${item.cursoId}` === clave) lista.delete(datos.uid);
+      }
+      const [colegioId, cursoId] = clave.split('/');
+      lote.update(doc(this.firebase.db, 'colegios', colegioId, 'cursos', cursoId), {
+        docenteUids: [...lista],
+        maestroUid: [...lista][0] ?? '',
+      });
+    }
+    await lote.commit();
+  }
+
+  observarMaterias(): Observable<Materia[]> {
+    return new Observable((observer) => {
+      const cancelar = onSnapshot(
+        collection(this.firebase.db, 'materias'),
+        (snapshot) =>
+          observer.next(
+            snapshot.docs.map(
+              (registro) => ({ id: registro.id, ...registro.data() }) as Materia,
+            ),
+          ),
+        (error) => observer.error(error),
+      );
+      return () => cancelar();
+    });
+  }
+
+  async crearMateria(materia: Omit<Materia, 'id'>): Promise<string> {
+    const referencia = await addDoc(collection(this.firebase.db, 'materias'), materia);
+    return referencia.id;
+  }
+
+  async actualizarMateria(id: string, materia: Omit<Materia, 'id'>): Promise<void> {
+    await setDoc(doc(this.firebase.db, 'materias', id), materia, { merge: true });
+  }
+
+  async eliminarMateria(id: string): Promise<void> {
+    await deleteDoc(doc(this.firebase.db, 'materias', id));
+  }
+
+  observarActividades(colegioId: string, cursoId: string): Observable<Actividad[]> {
+    return new Observable((observer) => {
+      const cancelar = onSnapshot(
+        collection(
+          this.firebase.db,
+          'colegios',
+          colegioId,
+          'cursos',
+          cursoId,
+          'actividades',
+        ),
+        (snapshot) =>
+          observer.next(
+            snapshot.docs.map(
+              (registro) => ({ id: registro.id, ...registro.data() }) as Actividad,
+            ),
+          ),
+        (error) => observer.error(error),
+      );
+      return () => cancelar();
+    });
+  }
+
+  async crearActividad(
+    colegioId: string,
+    cursoId: string,
+    actividad: Omit<Actividad, 'id' | 'colegioId' | 'cursoId' | 'creadoEn'>,
+  ): Promise<void> {
+    await addDoc(
+      collection(this.firebase.db, 'colegios', colegioId, 'cursos', cursoId, 'actividades'),
+      { ...actividad, creadoEn: serverTimestamp() },
+    );
+  }
+
+  async eliminarActividad(colegioId: string, cursoId: string, actividadId: string): Promise<void> {
+    await deleteDoc(
+      doc(
+        this.firebase.db,
+        'colegios',
+        colegioId,
+        'cursos',
+        cursoId,
+        'actividades',
+        actividadId,
+      ),
+    );
+  }
+
+  /** Registro pedagógico oficial, un documento por curso. */
+  observarRegistroOficial(
+    colegioId: string,
+    cursoId: string,
+  ): Observable<RegistroOficialDatos | null> {
+    const referencia = doc(
+      this.firebase.db,
+      'colegios',
+      colegioId,
+      'cursos',
+      cursoId,
+      'registroOficial',
+      'datos',
+    );
+    return new Observable((observer) => {
+      const cancelar = onSnapshot(
+        referencia,
+        (snapshot) =>
+          observer.next(snapshot.exists() ? (snapshot.data() as RegistroOficialDatos) : null),
+        (error) => observer.error(error),
+      );
+      return () => cancelar();
+    });
+  }
+
+  async guardarRegistroOficial(
+    colegioId: string,
+    cursoId: string,
+    datos: RegistroOficialDatos,
+  ): Promise<void> {
+    await setDoc(
+      doc(
+        this.firebase.db,
+        'colegios',
+        colegioId,
+        'cursos',
+        cursoId,
+        'registroOficial',
+        'datos',
+      ),
+      { ...datos, actualizadoEn: serverTimestamp() },
+    );
+  }
+
   async eliminarDocente(uid: string): Promise<void> {
-    const llamada = httpsCallable(this.firebase.functions, 'eliminarDocente');
-    await llamada({ uid });
+    const porDocentes = await getDocs(
+      query(
+        collectionGroup(this.firebase.db, 'cursos'),
+        where('docenteUids', 'array-contains', uid),
+      ),
+    );
+    const porMaestro = await getDocs(
+      query(
+        collectionGroup(this.firebase.db, 'cursos'),
+        where('maestroUid', '==', uid),
+        where('archivado', '==', false),
+      ),
+    );
+    if (!porDocentes.empty || !porMaestro.empty) {
+      throw new Error(
+        'El docente tiene cursos activos asignados. Reasigna esos cursos antes de eliminarlo.',
+      );
+    }
+    // El cliente no puede borrar cuentas de Authentication ajenas; borrar el perfil
+    // revoca el acceso a los datos. La cuenta de Auth puede borrarse desde el sistema
+    // con el script opcional scripts/eliminar-docente.mjs (no requiere Blaze).
+    await deleteDoc(doc(this.firebase.db, 'usuarios', uid));
   }
 
   async guardarAsistencia(datos: {
