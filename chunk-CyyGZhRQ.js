@@ -1,1 +1,0 @@
-import{t as de}from"./chunk-BmCfiUHR.js";import"./chunk-CDUm0hGB.js";import"./chunk-BXhHBAJW.js";import"./chunk-zsme-XzC.js";import"./main-UJMB47P5.js";export{de as ColegiosComponent};
